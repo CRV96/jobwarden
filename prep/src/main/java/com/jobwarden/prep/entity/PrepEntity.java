@@ -54,9 +54,11 @@ public class PrepEntity {
 
 	private Instant updatedAt;
 
-	public PrepEntity(long userId, PrepKind kind, @Nullable Long applicationId) {
+	public PrepEntity(long userId, PrepKind kind, String title, @Nullable String topic, @Nullable Long applicationId) {
 		this.userId = userId;
 		this.kind = kind;
+		this.title = title;
+		this.topic = topic;
 		this.applicationId = applicationId;
 		this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
 		this.updatedAt = this.createdAt;

@@ -152,9 +152,8 @@ class DefaultPrepService implements PrepService {
 		if (prep.kind() == PrepKind.JOB && prep.applicationId() == null) {
 			throw new BusinessRuleException(PrepErrorCode.PREP_WITHOUT_JOB, "A job's prep names no job");
 		}
-		PrepEntity entity = new PrepEntity(userId, prep.kind(), prep.applicationId());
-		entity.change(title(prep.title()), topic);
-		PrepEntity saved = this.preps.saveAndFlush(entity);
+		PrepEntity saved = this.preps
+			.saveAndFlush(new PrepEntity(userId, prep.kind(), title(prep.title()), topic, prep.applicationId()));
 		List<PrepQuestionEntity> added = addNew(saved, prep.questions());
 		log.info("Profile {} started prep {} ({}) with {} questions", userId, saved.getId(), prep.kind(), added.size());
 		return toPrep(saved);
