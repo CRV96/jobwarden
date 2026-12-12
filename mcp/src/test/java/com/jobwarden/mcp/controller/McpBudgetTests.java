@@ -71,6 +71,26 @@ import com.jobwarden.market.dto.MarketSalaries;
 import com.jobwarden.market.dto.SurveyStatus;
 import com.jobwarden.market.enums.MarketSource;
 import com.jobwarden.market.service.MarketSalaryService;
+import com.jobwarden.prep.dto.Prep;
+import com.jobwarden.prep.dto.PrepAnswer;
+import com.jobwarden.prep.dto.PrepAsk;
+import com.jobwarden.prep.dto.PrepQuestion;
+import com.jobwarden.prep.dto.Quiz;
+import com.jobwarden.prep.dto.QuizAttempt;
+import com.jobwarden.prep.dto.QuizQuestion;
+import com.jobwarden.prep.dto.StudyResource;
+import com.jobwarden.prep.dto.StudyTopic;
+import com.jobwarden.prep.enums.AnswerAuthor;
+import com.jobwarden.prep.enums.AskKind;
+import com.jobwarden.prep.enums.PrepKind;
+import com.jobwarden.prep.enums.QuestionCategory;
+import com.jobwarden.prep.enums.QuestionSource;
+import com.jobwarden.prep.enums.QuestionStatus;
+import com.jobwarden.prep.enums.ResourceKind;
+import com.jobwarden.prep.enums.TopicPriority;
+import com.jobwarden.prep.enums.TopicStatus;
+import com.jobwarden.prep.service.PrepService;
+import com.jobwarden.prep.service.PrepStudyService;
 import com.jobwarden.search.SearchCriteria;
 import com.jobwarden.search.WorkType;
 import com.jobwarden.watchlist.dto.WatchedCompany;
@@ -106,20 +126,26 @@ import static org.mockito.BDDMockito.given;
 @WebMvcTest(McpController.class)
 @Import({ JobTools.class, DiscoverTools.class, CvTools.class, RequestTools.class, HiringTools.class, ApplyTools.class,
 		PrepTools.class, ResearchTools.class, FitTools.class, InboxTools.class, ProjectTools.class, WatchlistTools.class, OfferTools.class,
-		LetterTools.class, StoryTools.class, Profiles.class })
+		LetterTools.class, StoryTools.class, InterviewPrepTools.class, Profiles.class })
 class McpBudgetTests {
 
 	private static final long JOB = 7;
 
+	private static final long PREP = 9;
+
 	/**
 	 * What the model reads of tools/list, in every session of every assistant: names, descriptions, schemas. 26,000
 	 * until 1.1.2 added save_company_research and save_company_logo, whose fields go undescribed: their requests' steps
-	 * say what goes in each.
+	 * say what goes in each. 26,500 until the Interview prep page added its four tools, described the same way; 28,500
+	 * until its study topics and quizzes added two more.
 	 */
-	private static final int TOOLS_BUDGET = 26_500;
+	private static final int TOOLS_BUDGET = 30_000;
 
-	/** The calls before the work begins, over every kind of request: each kind takes one, get_request, at least. */
-	private static final int CALLS_BUDGET = 26;
+	/**
+	 * The calls before the work begins, over every kind of request: each kind takes one, get_request, at least. 26
+	 * until the Interview prep page added its request, which takes its one.
+	 */
+	private static final int CALLS_BUDGET = 27;
 
 	/**
 	 * The most a request may hand out: Codex cuts a tool's result to 10,000 tokens, some 35,000 characters of JSON, and
@@ -183,6 +209,12 @@ class McpBudgetTests {
 
 	@MockitoBean
 	private StoryService stories;
+
+	@MockitoBean
+	private PrepService preps;
+
+	@MockitoBean
+	private PrepStudyService study;
 
 	@BeforeEach
 	void aProfileLikeARealOne() {
@@ -291,12 +323,16 @@ class McpBudgetTests {
 			.currencies(List.of("EUR"))
 			.build());
 		given(this.letters.findBaseLetter(1)).willReturn(Optional.of(new BaseLetter(text(1800), now)));
+		given(this.preps.find(1, PREP)).willReturn(prep(now));
+		given(this.study.findTopics(1, PREP)).willReturn(topics(now));
+		given(this.study.findQuiz(1, 500)).willReturn(quiz(now));
 		for (AiRequestKind kind : AiRequestKind.values()) {
 			long id = 50 + kind.ordinal();
 			given(this.discovery.startRequest(1, id)).willReturn(AiRequest.builder()
 				.id(id)
 				.kind(kind)
 				.applicationId(kind.isAboutAJob() ? JOB : null)
+				.prepId(kind.isAboutAPrep() ? PREP : null)
 				.requirements(kind.hasRequirements() ? AiRequirements.builder()
 					.titles(List.of("Senior Java Developer", "Backend Engineer"))
 					.locations(List.of("Romania", "Remote Europe"))
@@ -309,6 +345,89 @@ class McpBudgetTests {
 				.createdAt(now)
 				.build());
 		}
+	}
+
+	/**
+	 * A job's prep with the classic questions, some answered, and an ask of each kind: questions, a draft, a review of
+	 * a long answer, a comparison of two.
+	 */
+	private static Prep prep(Instant now) {
+		List<PrepQuestion> questions = new ArrayList<>();
+		for (int i = 0; i < 26; i++) {
+			List<PrepAnswer> answers = new ArrayList<>();
+			if (i == 1 || i == 2) {
+				answers.add(new PrepAnswer(200 + i, AnswerAuthor.MINE, null, text(1500), now));
+			}
+			if (i == 2) {
+				answers.add(new PrepAnswer(300 + i, AnswerAuthor.AI, "Shorter", text(900), now));
+			}
+			questions.add(PrepQuestion.builder()
+				.id(100 + i)
+				.category((i < 14) ? QuestionCategory.HR : QuestionCategory.BEHAVIORAL)
+				.text("Tell me about a time you had to deliver under a tight deadline " + i + "?")
+				.lookingFor("That you plan, cut scope and say so early, and still deliver")
+				.source(QuestionSource.CLASSIC)
+				.status(answers.isEmpty() ? QuestionStatus.TODO : QuestionStatus.DRAFTED)
+				.answers(answers)
+				.build());
+		}
+		return Prep.builder()
+			.id(PREP)
+			.title("Acme: Senior Java Developer")
+			.kind(PrepKind.JOB)
+			.applicationId(JOB)
+			.questions(questions)
+			.asks(List.of(new PrepAsk(1, AskKind.QUESTIONS, null, null, null, null, "About Kafka and their payments domain", now),
+					new PrepAsk(2, AskKind.DRAFT, 100L, null, null, null, null, now),
+					new PrepAsk(3, AskKind.REVIEW, 101L, 201L, null, null, "Is it too long?", now),
+					new PrepAsk(4, AskKind.COMPARE, 102L, null, null, null, null, now),
+					new PrepAsk(5, AskKind.STUDY, null, null, 400L, null, "With examples from payments", now),
+					new PrepAsk(6, AskKind.QUIZ, null, null, 400L, 500L, null, now)))
+			.updatedAt(now)
+			.build();
+	}
+
+	/**
+	 * A study plan of six topics; the one asked about has as many notes as a request hands out, and its key points.
+	 */
+	private static List<StudyTopic> topics(Instant now) {
+		List<StudyTopic> topics = new ArrayList<>();
+		for (int i = 0; i < 6; i++) {
+			topics.add(StudyTopic.builder()
+				.id(400 + i)
+				.title("Kafka consumer groups and rebalancing " + i)
+				.priority((i < 3) ? TopicPriority.MUST : TopicPriority.SHOULD)
+				.why("The posting asks for event-driven services on Kafka")
+				.notes(text(5000))
+				.keyPoints(List.of(text(120), text(120), text(120), text(120), text(120), text(120)))
+				.resources(List.of(new StudyResource(ResourceKind.DOCS, "Kafka documentation",
+						"https://kafka.apache.org/documentation/", "Apache", true, null)))
+				.status(TopicStatus.LEARNING)
+				.updatedAt(now)
+				.build());
+		}
+		return topics;
+	}
+
+	/**
+	 * A quiz of ten questions, the last time taken with four wrong: a quiz on the mistakes goes over them.
+	 */
+	private static Quiz quiz(Instant now) {
+		List<QuizQuestion> questions = new ArrayList<>();
+		List<List<Integer>> answers = new ArrayList<>();
+		for (int i = 0; i < 10; i++) {
+			questions.add(new QuizQuestion("What happens to a partition when its consumer in the group stops " + i + "?",
+					List.of(text(80), text(80), text(80), text(80)), List.of(1), text(300)));
+			answers.add(List.of((i < 4) ? 2 : 1));
+		}
+		return Quiz.builder()
+			.id(500)
+			.topicId(400L)
+			.title("Kafka basics")
+			.questions(questions)
+			.attempts(List.of(new QuizAttempt(1, 500, new ArrayList<>(answers), 6, 10, now, now)))
+			.createdAt(now)
+			.build();
 	}
 
 	/**

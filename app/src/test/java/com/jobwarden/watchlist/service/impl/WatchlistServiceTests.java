@@ -17,6 +17,7 @@ import com.jobwarden.discover.service.DiscoveryService;
 import com.jobwarden.jobs.dto.NewApplication;
 import com.jobwarden.jobs.enums.ApplicationStatus;
 import com.jobwarden.jobs.service.ApplicationService;
+import com.jobwarden.prep.service.PrepService;
 import com.jobwarden.search.SearchCriteria;
 import com.jobwarden.watchlist.dto.WatchResult;
 import com.jobwarden.watchlist.dto.WatchedCompany;
@@ -44,7 +45,8 @@ import static org.mockito.Mockito.times;
 
 /**
  * With the modules the watchlist uses (discover, jobs, search), and no job board: what the boards' feeds give is the
- * test's own. In the module's internal package, to give it.
+ * test's own. Interview preps, which discover reads for the requests about one, aren't one of them: the watchlist asks
+ * for none. In the module's internal package, to give it.
  */
 @ApplicationModuleTest(mode = BootstrapMode.DIRECT_DEPENDENCIES)
 @Import(TestcontainersConfiguration.class)
@@ -73,6 +75,9 @@ class WatchlistServiceTests {
 
 	@MockitoBean
 	private BoardFeeds feeds;
+
+	@MockitoBean
+	private PrepService preps;
 
 	private long userId;
 

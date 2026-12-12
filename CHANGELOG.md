@@ -6,6 +6,31 @@ what to do when upgrading. The release notes on GitHub list the pull requests as
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Add to *Unreleased* with each change;
 a release renames it to its version and date.
 
+## Unreleased
+
+### Added
+
+- **Interview prep**, a page to practise answering, question by question. Start a prep for an HR interview, with the 26
+  classic questions and what each wants to hear; for a technical topic, e.g. Java and Spring Boot, typed or picked from
+  your CV's skills and common technologies, whose questions the AI Assistant writes; or for one of your jobs, with its
+  interview brief's questions too (**Practise the questions** under the brief). Write your answers as you'd say them,
+  saved as you type, with how long they take to say, in up to six versions. Ask the AI Assistant for a draft from your
+  CV and story bank, a review of a version, which version to use, or more questions: it does them all at once, and its
+  versions go beside yours, never over them. Or talk a question through in Claude or Codex. In all eight languages.
+- **Study and quizzes** on an Interview prep. Type the topics you want to learn, or pick from what's suggested: the
+  AI Assistant's ideas, what your CV lacks for the job, and what's worth knowing on each technology the job mentions.
+  The AI Assistant writes each one up, the most needed first, with notes, the key points to say, and where to learn
+  more, from the official docs to courses on Coursera, Udemy or edX, free or paid; or it plans the whole study for you.
+  Then **Quiz me on this**: a multiple-choice test, taken a question at a time (the keys 1 to 9 choose), its options
+  shuffled each time, with why each answer is right, a score at the end, passed from 70%, and **Quiz me on my
+  mistakes** to go over what you missed. The prep shows how ready you are, from the questions, topics and quizzes, in
+  a bar that stays at the top as you scroll.
+
+### Changed
+
+- A job's **Interview prep** card is now called **Interview brief**, so it isn't mistaken for the new page.
+- Text between backticks shows as code, e.g. `max.poll.interval.ms`, in a job's description as in study notes.
+
 ## 1.1.2 - 2026-11-26
 
 ### Added

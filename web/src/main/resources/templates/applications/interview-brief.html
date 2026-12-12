@@ -12,7 +12,7 @@
 <section th:fragment="loader(jobId)" class="flex flex-col gap-2" data-collapse="prep" th:hx-get="@{/applications/{id}/prep(id=${jobId})}"
          hx-trigger="load" hx-target="this" hx-swap="outerHTML">
     <h2 class="section-title flex items-center gap-1.5">
-        <i class="ph ph-student text-accent"></i><span th:text="#{prep.title}">Interview prep</span>
+        <i class="ph ph-student text-accent"></i><span th:text="#{prep.title}">Interview brief</span>
     </h2>
 </section>
 
@@ -25,7 +25,7 @@
          th:hx-get="${open} ? ${cardUrl}" th:hx-trigger="${open} ? 'every 5s'" hx-target="this" hx-swap="outerHTML">
     <div class="flex items-center gap-2">
         <h2 class="section-title flex flex-1 items-center gap-1.5">
-            <i class="ph ph-student text-accent"></i><span th:text="#{prep.title}">Interview prep</span>
+            <i class="ph ph-student text-accent"></i><span th:text="#{prep.title}">Interview brief</span>
         </h2>
         <span class="text-xs text-ink/55" th:if="${brief != null and brief.updatedAt != null}"
               th:text="#{prep.updated(${@dates.relativeDay(brief.updatedAt)})}">Prepared: Today</span>
@@ -114,10 +114,18 @@
         </button>
     </th:block>
 
-    <button class="btn btn-secondary self-start" type="button" th:unless="${open}"
-            th:hx-post="@{/applications/{id}/prep/request(id=${prepJobId})}" hx-target="#interview-brief" hx-swap="outerHTML">
-        <i class="ph ph-sparkle"></i><span th:text="${brief} ? #{prep.again} : #{prep.ask}">Ask the AI Assistant to prepare me</span>
-    </button>
+    <div class="flex flex-wrap items-center gap-2">
+        <button class="btn btn-secondary" type="button" th:unless="${open}"
+                th:hx-post="@{/applications/{id}/prep/request(id=${prepJobId})}" hx-target="#interview-brief" hx-swap="outerHTML">
+            <i class="ph ph-sparkle"></i><span th:text="${brief} ? #{prep.again} : #{prep.ask}">Ask the AI Assistant to prepare me</span>
+        </button>
+        <!--/* The Interview prep page, with this job's prep: its questions to answer, the brief's among them */-->
+        <form method="post" th:action="@{/prep/for-job/{id}(id=${prepJobId})}">
+            <button class="btn btn-ghost" type="submit">
+                <i class="ph ph-chats-circle"></i><span th:text="#{prep.practise}">Practise the questions</span>
+            </button>
+        </form>
+    </div>
 </section>
 
 </body>

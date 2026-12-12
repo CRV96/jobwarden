@@ -44,6 +44,7 @@ import com.jobwarden.jobs.dto.NewApplication;
 import com.jobwarden.jobs.enums.ApplicationStatus;
 import com.jobwarden.jobs.exception.ApplicationNotFoundException;
 import com.jobwarden.jobs.service.ApplicationService;
+import com.jobwarden.prep.service.PrepService;
 import com.jobwarden.search.SearchCriteria;
 import lombok.CustomLog;
 import lombok.RequiredArgsConstructor;
@@ -65,6 +66,8 @@ class DefaultDiscoveryService implements DiscoveryService {
 	private final AiRequestRepository requests;
 
 	private final ApplicationService applications;
+
+	private final PrepService preps;
 
 	private final Clock clock;
 
@@ -218,8 +221,8 @@ class DefaultDiscoveryService implements DiscoveryService {
 	@Override
 	@Transactional
 	public AiRequest createRequest(long userId, AiRequestKind kind, AiRequirements requirements) {
-		if (kind.isAboutAJob()) {
-			throw new IllegalArgumentException(kind + " is about one job, which the request must name");
+		if (kind.isAboutAJob() || kind.isAboutAPrep()) {
+			throw new IllegalArgumentException(kind + " is about one job or prep, which the request must name");
 		}
 		AiRequestEntity request = this.requests.save(new AiRequestEntity(userId, kind, requirements, null));
 		log.info("Profile {} asked for {} (request {})", userId, kind, request.getId());
@@ -248,6 +251,23 @@ class DefaultDiscoveryService implements DiscoveryService {
 	@Transactional(readOnly = true)
 	public Optional<AiRequest> findLatestRequest(long userId, AiRequestKind kind, long applicationId) {
 		return this.requests.findFirstByUserIdAndKindAndApplicationIdOrderByCreatedAtDescIdDesc(userId, kind, applicationId)
+			.map(request -> toAiRequests(userId, List.of(request)).getFirst());
+	}
+
+	@Override
+	@Transactional
+	public AiRequest createPrepRequest(long userId, long prepId) {
+		this.preps.find(userId, prepId);
+		AiRequestEntity request = this.requests
+			.save(new AiRequestEntity(userId, AiRequestKind.PREP, AiRequirements.NONE, null, prepId));
+		log.info("Profile {} asked for its asks on prep {} (request {})", userId, prepId, request.getId());
+		return toAiRequests(userId, List.of(request)).getFirst();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Optional<AiRequest> findLatestPrepRequest(long userId, long prepId) {
+		return this.requests.findFirstByUserIdAndKindAndPrepIdOrderByCreatedAtDescIdDesc(userId, AiRequestKind.PREP, prepId)
 			.map(request -> toAiRequests(userId, List.of(request)).getFirst());
 	}
 
@@ -366,6 +386,7 @@ class DefaultDiscoveryService implements DiscoveryService {
 				.startedAt(request.getStartedAt())
 				.finishedAt(request.getFinishedAt())
 				.applicationId(request.getApplicationId())
+				.prepId(request.getPrepId())
 				.build())
 			.toList();
 	}

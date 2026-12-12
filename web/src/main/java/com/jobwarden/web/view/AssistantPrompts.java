@@ -176,6 +176,14 @@ public final class AssistantPrompts {
 	}
 
 	/**
+	 * A conversation the profile starts from a page, not a request: e.g. talking an interview answer through. The
+	 * profile stays in it, so JobWarden never runs it: it's opened in an app, pasted, or typed in a terminal.
+	 */
+	public static Prompt forConversation(Assistant assistant, String text) {
+		return prompt(assistant, List.of(), text);
+	}
+
+	/**
 	 * Auto-apply's prompt: Claude Code started with Claude in Chrome, which drives the profile's own Chrome. Only Claude
 	 * Code applies ({@link Assistant#appliesInBrowser()}), so it's Claude Code's whatever the profile's assistant; and
 	 * it's never run in the background, as the profile solves CAPTCHAs and answers questions at the browser.

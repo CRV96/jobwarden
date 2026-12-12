@@ -74,7 +74,7 @@ class InterviewBriefControllerTests {
 	void offersToAskClaudeForABrief() {
 		assertThat(this.mvc.get().uri("/applications/7/prep").header("HX-Request", "true")).hasStatusOk()
 			.bodyText()
-			.contains("Interview prep", "The assistant finds out about the company", "/applications/7/prep/request",
+			.contains("Interview brief", "The assistant finds out about the company", "/applications/7/prep/request",
 					"Ask the AI Assistant to prepare me")
 			.doesNotContain("every 5s");
 	}

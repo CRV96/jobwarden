@@ -47,6 +47,16 @@ class RichTextTests {
 	}
 
 	@Test
+	void showsCodeAsItsWritten() {
+		assertThat(this.richText.html("Call `poll()` within `max.poll.interval.ms`: **`5*3*2`**, see https://kafka.apache.org`x`"))
+			.isEqualTo("<p>Call <code>poll()</code> within <code>max.poll.interval.ms</code>: <strong><code>5*3*2</code>"
+					+ "</strong>, see <a class=\"link break-all\" href=\"https://kafka.apache.org\" "
+					+ "rel=\"noopener noreferrer nofollow\" target=\"_blank\">https://kafka.apache.org</a><code>x</code></p>");
+		assertThat(this.richText.html("`<b>` and `https://acme.com`, a lone ` and ``"))
+			.isEqualTo("<p><code>&lt;b&gt;</code> and <code>https://acme.com</code>, a lone ` and ``</p>");
+	}
+
+	@Test
 	void writesEverythingElseAsText() {
 		assertThat(this.richText.html("<script>alert(1)</script> <b onclick=\"x\">hi</b> & <a href=\"javascript:x\">y</a>"))
 			.isEqualTo("<p>&lt;script&gt;alert(1)&lt;/script&gt; &lt;b onclick=\"x\"&gt;hi&lt;/b&gt; &amp; "

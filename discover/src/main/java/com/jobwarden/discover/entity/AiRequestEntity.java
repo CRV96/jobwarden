@@ -86,10 +86,19 @@ public class AiRequestEntity {
 	/** The job it's about, for a kind that is about one */
 	private @Nullable Long applicationId;
 
+	/** The prep module's interview prep it's about, for a kind that is about one: by plain id, across the modules */
+	private @Nullable Long prepId;
+
 	public AiRequestEntity(long userId, AiRequestKind kind, AiRequirements requirements, @Nullable Long applicationId) {
+		this(userId, kind, requirements, applicationId, null);
+	}
+
+	public AiRequestEntity(long userId, AiRequestKind kind, AiRequirements requirements, @Nullable Long applicationId,
+			@Nullable Long prepId) {
 		this.userId = userId;
 		this.kind = kind;
 		this.applicationId = applicationId;
+		this.prepId = prepId;
 		this.titles = new ArrayList<>(requirements.titles());
 		this.locations = new ArrayList<>(requirements.locations());
 		this.skills = new ArrayList<>(requirements.skills());

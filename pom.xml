@@ -56,6 +56,7 @@
 		<module>discover</module>
 		<module>market</module>
 		<module>cv</module>
+		<module>prep</module>
 		<module>updates</module>
 		<module>database</module>
 		<module>hiring</module>
@@ -158,6 +159,11 @@
 			<dependency>
 				<groupId>com.jobwarden</groupId>
 				<artifactId>jobwarden-cv</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>com.jobwarden</groupId>
+				<artifactId>jobwarden-prep</artifactId>
 				<version>${project.version}</version>
 			</dependency>
 			<dependency>

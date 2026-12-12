@@ -383,7 +383,7 @@ class InboxControllerTests {
 
 	private static AiRequest sorting(AiRequestStatus status) {
 		return new AiRequest(9, AiRequestKind.SORT_INBOX, AiRequirements.NONE, status,
-				(status == AiRequestStatus.DONE) ? "Applied 3, dismissed 1." : null, 0, Instant.now(), null, null, null);
+				(status == AiRequestStatus.DONE) ? "Applied 3, dismissed 1." : null, 0, Instant.now(), null, null, null, null);
 	}
 
 	private static ApplicationSummary job(long id, String title, ApplicationStatus status) {

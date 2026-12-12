@@ -26,6 +26,10 @@ import com.jobwarden.jobs.dto.NewApplication;
 import com.jobwarden.jobs.enums.ApplicationStatus;
 import com.jobwarden.jobs.exception.ApplicationNotFoundException;
 import com.jobwarden.jobs.service.ApplicationService;
+import com.jobwarden.prep.dto.NewPrep;
+import com.jobwarden.prep.enums.PrepKind;
+import com.jobwarden.prep.exception.PrepNotFoundException;
+import com.jobwarden.prep.service.PrepService;
 import com.jobwarden.search.Recency;
 import com.jobwarden.search.SearchCriteria;
 import com.jobwarden.search.WorkType;
@@ -45,7 +49,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 /**
- * With the modules discover uses, jobs and search; the profiles are inserted with SQL, as identity isn't one of them.
+ * With the modules discover uses, jobs, prep and search; the profiles are inserted with SQL, as identity isn't one of them.
  */
 @ApplicationModuleTest(mode = BootstrapMode.DIRECT_DEPENDENCIES)
 @Import(TestcontainersConfiguration.class)
@@ -64,6 +68,9 @@ class DiscoveryServiceTests {
 
 	@Autowired
 	private ApplicationService applications;
+
+	@Autowired
+	private PrepService preps;
 
 	@Autowired
 	private JdbcClient jdbc;
@@ -314,6 +321,28 @@ class DiscoveryServiceTests {
 		this.applications.delete(this.userId, job);
 		assertThat(this.discovery.findRequests(this.userId, 10)).extracting(AiRequest::kind)
 			.containsExactly(AiRequestKind.SCORE_JOBS);
+	}
+
+	@Test
+	void asksClaudeAboutOneOfTheProfilesInterviewPreps() {
+		long prep = this.preps.create(this.userId, NewPrep.builder().title("HR round").kind(PrepKind.HR).build()).id();
+		assertThat(this.discovery.findLatestPrepRequest(this.userId, prep)).isEmpty();
+
+		AiRequest asked = this.discovery.createPrepRequest(this.userId, prep);
+
+		assertThat(asked.kind()).isEqualTo(AiRequestKind.PREP);
+		assertThat(asked.prepId()).isEqualTo(prep);
+		assertThat(asked.applicationId()).isNull();
+		assertThat(this.discovery.findLatestPrepRequest(this.userId, prep)).contains(asked);
+		assertThat(this.discovery.findLatestPrepRequest(this.otherUserId, prep)).isEmpty();
+		assertThatExceptionOfType(PrepNotFoundException.class)
+			.isThrownBy(() -> this.discovery.createPrepRequest(this.otherUserId, prep));
+		assertThatExceptionOfType(IllegalArgumentException.class)
+			.isThrownBy(() -> this.discovery.createRequest(this.userId, AiRequestKind.PREP, AiRequirements.NONE));
+
+		// Deleting the prep takes its requests with it
+		this.preps.delete(this.userId, prep);
+		assertThat(this.discovery.findRequests(this.userId, 10)).isEmpty();
 	}
 
 	@Test

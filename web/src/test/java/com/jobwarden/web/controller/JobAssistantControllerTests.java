@@ -102,7 +102,7 @@ class JobAssistantControllerTests {
 			.bodyText()
 			.contains("From the AI Assistant", "4.4", "out of 5", "Strong fit", "Strong on Java and Kafka; no Kubernetes.",
 					"href=\"#tailored-cv\"", "data-jump=\"tailored-cv\"", "AI-proof CV", "Generated", "Cover letter",
-					"In progress", "Reach out", "Not generated", "Interview prep", "href=\"#company-research\"",
+					"In progress", "Reach out", "Not generated", "Interview brief", "href=\"#company-research\"",
 					// While the assistant writes the letter, it asks again
 					"hx-trigger=\"every 5s, assistant-cards-changed from:body\"")
 			// The negotiation's card is there at Offer only

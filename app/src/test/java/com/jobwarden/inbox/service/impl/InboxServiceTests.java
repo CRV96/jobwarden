@@ -409,7 +409,7 @@ class InboxServiceTests {
 		then(this.discovery).should().createRequest(this.userId, AiRequestKind.SORT_INBOX, AiRequirements.NONE);
 		// Asked already, and Claude isn't done: not again
 		given(this.discovery.findOpenRequests(this.userId)).willReturn(List.of(new AiRequest(3, AiRequestKind.SORT_INBOX,
-				AiRequirements.NONE, AiRequestStatus.WAITING, null, 0, Instant.now(), null, null, null)));
+				AiRequirements.NONE, AiRequestStatus.WAITING, null, 0, Instant.now(), null, null, null, null)));
 		this.inbox.check(this.userId);
 		then(this.discovery).should(times(1)).createRequest(anyLong(), any(AiRequestKind.class), any(AiRequirements.class));
 	}

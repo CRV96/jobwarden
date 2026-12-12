@@ -20,4 +20,6 @@ public final class HtmxHeaders {
 	public static final String RETARGET = "HX-Retarget";
 	/** Tells HTMX how to swap the response instead of how the request said. */
 	public static final String RESWAP = "HX-Reswap";
+	/** Tells HTMX to put this address in the browser's history, as the page now shown. */
+	public static final String PUSH_URL = "HX-Push-Url";
 }
