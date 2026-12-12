@@ -6,7 +6,7 @@ what to do when upgrading. The release notes on GitHub list the pull requests as
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Add to *Unreleased* with each change;
 a release renames it to its version and date.
 
-## Unreleased
+## 1.1.3 - 2026-12-12
 
 ### Added
 
@@ -30,6 +30,11 @@ a release renames it to its version and date.
 
 - A job's **Interview prep** card is now called **Interview brief**, so it isn't mistaken for the new page.
 - Text between backticks shows as code, e.g. `max.poll.interval.ms`, in a job's description as in study notes.
+
+### Upgrading
+
+- Four database migrations (V13 to V16) run as the new version starts: nothing to do. They make the tables of the
+  new prep module.
 
 ## 1.1.2 - 2026-11-26
 
