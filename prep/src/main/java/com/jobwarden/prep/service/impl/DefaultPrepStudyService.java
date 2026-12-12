@@ -64,7 +64,7 @@ class DefaultPrepStudyService implements PrepStudyService {
 
 	private static final Comparator<PrepTopicEntity> MOST_NEEDED_FIRST = Comparator
 		.comparing(PrepTopicEntity::getPriority)
-		.thenComparing(PrepTopicEntity::getId);
+		.thenComparingLong(PrepTopicEntity::getId);
 
 	private final PrepRepository preps;
 

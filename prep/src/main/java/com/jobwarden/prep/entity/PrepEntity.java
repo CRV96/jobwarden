@@ -29,9 +29,10 @@ import org.jspecify.annotations.Nullable;
 @NoArgsConstructor(access = AccessLevel.PROTECTED) // for JPA
 public class PrepEntity {
 
+	/** 0 until it's first saved, when the database gives it one. */
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
-	private Long id;
+	private long id;
 
 	private long userId;
 

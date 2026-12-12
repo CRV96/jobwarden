@@ -90,15 +90,9 @@ public class AiRequestEntity {
 	private @Nullable Long prepId;
 
 	public AiRequestEntity(long userId, AiRequestKind kind, AiRequirements requirements, @Nullable Long applicationId) {
-		this(userId, kind, requirements, applicationId, null);
-	}
-
-	public AiRequestEntity(long userId, AiRequestKind kind, AiRequirements requirements, @Nullable Long applicationId,
-			@Nullable Long prepId) {
 		this.userId = userId;
 		this.kind = kind;
 		this.applicationId = applicationId;
-		this.prepId = prepId;
 		this.titles = new ArrayList<>(requirements.titles());
 		this.locations = new ArrayList<>(requirements.locations());
 		this.skills = new ArrayList<>(requirements.skills());
@@ -110,6 +104,12 @@ public class AiRequestEntity {
 		this.recency = requirements.recency();
 		this.useCv = requirements.useCv();
 		this.maxJobs = requirements.maxJobs();
+	}
+
+	public AiRequestEntity(long userId, AiRequestKind kind, AiRequirements requirements, @Nullable Long applicationId,
+			@Nullable Long prepId) {
+		this(userId, kind, requirements, applicationId);
+		this.prepId = prepId;
 	}
 
 	public AiRequirements toRequirements() {
