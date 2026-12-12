@@ -1,6 +1,7 @@
 package com.jobwarden.prep.entity;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 import com.jobwarden.prep.enums.AnswerAuthor;
 import jakarta.persistence.Entity;
@@ -49,7 +50,7 @@ public class PrepAnswerEntity {
 		this.author = author;
 		this.label = label;
 		this.text = text;
-		this.createdAt = Instant.now();
+		this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
 		this.updatedAt = this.createdAt;
 	}
 
@@ -59,7 +60,7 @@ public class PrepAnswerEntity {
 	public void rewrite(String text) {
 		if (!text.equals(this.text)) {
 			this.text = text;
-			this.updatedAt = Instant.now();
+			this.updatedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
 		}
 	}
 

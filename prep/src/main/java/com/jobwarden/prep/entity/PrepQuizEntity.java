@@ -1,6 +1,7 @@
 package com.jobwarden.prep.entity;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -47,7 +48,7 @@ public class PrepQuizEntity {
 		this.topicId = topicId;
 		this.title = title;
 		this.questions = questions;
-		this.createdAt = Instant.now();
+		this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
 	}
 
 }

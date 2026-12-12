@@ -1,6 +1,7 @@
 package com.jobwarden.prep.entity;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -68,7 +69,7 @@ public class PrepFeedbackEntity {
 	public PrepFeedbackEntity(long questionId, long userId) {
 		this.questionId = questionId;
 		this.userId = userId;
-		this.createdAt = Instant.now();
+		this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
 	}
 
 	/**
@@ -89,7 +90,7 @@ public class PrepFeedbackEntity {
 		this.reply = feedback.reply();
 		this.bestAnswerId = feedback.bestAnswerId();
 		this.bestWhy = feedback.bestWhy();
-		this.createdAt = Instant.now();
+		this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
 	}
 
 }

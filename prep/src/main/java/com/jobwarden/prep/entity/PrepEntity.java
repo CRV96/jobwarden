@@ -1,6 +1,7 @@
 package com.jobwarden.prep.entity;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -56,7 +57,7 @@ public class PrepEntity {
 		this.userId = userId;
 		this.kind = kind;
 		this.applicationId = applicationId;
-		this.createdAt = Instant.now();
+		this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
 		this.updatedAt = this.createdAt;
 	}
 
@@ -81,7 +82,7 @@ public class PrepEntity {
 	 * Something of it changed: a question, a version, a review. The list of preps shows those worked on last first.
 	 */
 	public void touch() {
-		this.updatedAt = Instant.now();
+		this.updatedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
 	}
 
 }

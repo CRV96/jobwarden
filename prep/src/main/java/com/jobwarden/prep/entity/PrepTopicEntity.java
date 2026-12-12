@@ -1,6 +1,7 @@
 package com.jobwarden.prep.entity;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -64,7 +65,7 @@ public class PrepTopicEntity {
 		this.prepId = prepId;
 		this.userId = userId;
 		this.title = title;
-		this.createdAt = Instant.now();
+		this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
 		this.updatedAt = this.createdAt;
 	}
 
@@ -81,12 +82,12 @@ public class PrepTopicEntity {
 		this.notes = notes;
 		this.keyPoints = new ArrayList<>(keyPoints);
 		this.resources = resources;
-		this.updatedAt = Instant.now();
+		this.updatedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
 	}
 
 	public void changeStatus(TopicStatus status) {
 		this.status = status;
-		this.updatedAt = Instant.now();
+		this.updatedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
 	}
 
 }

@@ -1,6 +1,7 @@
 package com.jobwarden.prep.entity;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -72,7 +73,7 @@ public class PrepQuestionEntity {
 		this.keyPoints = new ArrayList<>(question.keyPoints());
 		this.source = question.source();
 		this.sourceUrl = question.sourceUrl();
-		this.createdAt = Instant.now();
+		this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
 	}
 
 	public void changeStatus(QuestionStatus status) {

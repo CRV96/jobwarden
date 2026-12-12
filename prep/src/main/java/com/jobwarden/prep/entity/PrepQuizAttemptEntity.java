@@ -1,6 +1,7 @@
 package com.jobwarden.prep.entity;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -44,7 +45,7 @@ public class PrepQuizAttemptEntity {
 	public PrepQuizAttemptEntity(long quizId, long userId) {
 		this.quizId = quizId;
 		this.userId = userId;
-		this.createdAt = Instant.now();
+		this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
 	}
 
 	/**
@@ -55,7 +56,7 @@ public class PrepQuizAttemptEntity {
 		this.answers = answers;
 		this.score = score;
 		if (finished && this.finishedAt == null) {
-			this.finishedAt = Instant.now();
+			this.finishedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
 		}
 	}
 
