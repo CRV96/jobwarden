@@ -548,4 +548,81 @@ public final class ModelAttributes {
 	public static final String SITE_SUGGESTIONS = "siteSuggestions";
 	/** The job boards the search page offers to add with one click. */
 	public static final String JOB_BOARDS = "jobBoards";
+	/** The Interview prep page's preps, {@code PrepSummary}s; the jobs a new one can be for; the new one's form. */
+	public static final String PREPS = "preps";
+	public static final String PREP_JOBS = "prepJobs";
+	/** Every job of the profile's, by id, for the preps' jobs. */
+	public static final String PREP_JOBS_BY_ID = "prepJobsById";
+	public static final String PREP_FORM = "prepForm";
+	public static final String PREP_KINDS = "prepKinds";
+	/** One prep, a {@code Prep}; the job it's for, if the profile has it; why the last change wasn't kept. */
+	public static final String PREP = "prep";
+	public static final String PREP_JOB = "prepJob";
+	public static final String PREP_ERROR = "prepError";
+	/** The question picked, a {@code PrepQuestion}, and the version of its answer shown, a {@code PrepAnswer}. */
+	public static final String PREP_QUESTION = "question";
+	public static final String PREP_VERSION = "version";
+	/** What the profile asked the AI Assistant about the question picked, waiting, {@code PrepAsk}s. */
+	public static final String PREP_QUESTION_ASKS = "questionAsks";
+	/** The story bank's titles, by id, for the stories an answer tells. */
+	public static final String PREP_STORIES = "prepStories";
+	/** The categories a question can be in, in order; the prep's questions by category, in that order. */
+	public static final String PREP_CATEGORIES = "categories";
+	public static final String PREP_GROUPS = "questionGroups";
+	/** How far along a question can be, in order. */
+	public static final String PREP_STATUSES = "statuses";
+	/** The prep's latest request to the AI Assistant, and the prompt to start it while it waits. */
+	public static final String PREP_ASSISTANT_REQUEST = "assistantRequest";
+	public static final String PREP_ASSISTANT_PROMPT = "assistantPrompt";
+	/** The request the assistant bar last saw open, which it shows the end of, with what it wrote. */
+	public static final String PREP_FINISHED = "prepFinished";
+	/** The apps to talk the question picked through with the profile's assistant, an {@code AssistantPrompts.Prompt}. */
+	public static final String PREP_DISCUSS = "prepDiscuss";
+	/** An answer's version just saved, a {@code PrepAnswer}. */
+	public static final String PREP_SAVED = "saved";
+	/** Where the question picked is in the list, from 1; the questions before and after it, {@code PrepQuestion}s. */
+	public static final String PREP_POSITION = "prepPosition";
+	public static final String PREP_PREVIOUS = "prepPrevious";
+	public static final String PREP_NEXT = "prepNext";
+	/** The prep's tab shown, a {@code PrepTab}; every tab, in order. */
+	public static final String PREP_TAB = "prepTab";
+	public static final String PREP_TABS = "prepTabs";
+	/** The prep's study topics, {@code StudyTopic}s, the most needed first; and by id, for what's asked about them. */
+	public static final String PREP_TOPICS = "topics";
+	public static final String PREP_TOPICS_BY_ID = "topicsById";
+	/** The prep's quizzes, {@code Quiz}zes, the latest first; and by id, for what's asked about them. */
+	public static final String PREP_QUIZZES = "quizzes";
+	public static final String PREP_QUIZZES_BY_ID = "quizzesById";
+	/** What waits for the AI Assistant, by what it's about: {@code PrepAskGroup}s. */
+	public static final String PREP_ASK_GROUPS = "askGroups";
+	/** What a technical prep's topic field suggests, {@code TagSuggestion}s: the CV's skills, then technologies. */
+	public static final String PREP_TOPIC_SUGGESTIONS = "topicSuggestions";
+	/** How far along a topic can be, and how much it can matter, in order. */
+	public static final String PREP_TOPIC_STATUSES = "topicStatuses";
+	/** The courses of the prep's topics, each once: {@code PrepCourse}s. */
+	public static final String PREP_COURSES = "courses";
+	/** For each topic, by id: the best score of its quizzes, out of 100, and the apps to learn it in a conversation. */
+	public static final String PREP_TOPIC_SCORES = "topicScores";
+	public static final String PREP_LEARN = "prepLearn";
+	/** What waits for the AI Assistant on each topic, and the quizzes on it, by the topic's id: lists, maybe empty. */
+	public static final String PREP_TOPIC_ASKS = "topicAsks";
+	public static final String PREP_TOPIC_QUIZZES = "topicQuizzes";
+	/**
+	 * What to learn, to pick in the Study tab's field of topics: {@code TagSuggestion}s; and the topics typed in it that
+	 * weren't added, shown in it again.
+	 */
+	public static final String PREP_STUDY_SUGGESTIONS = "studySuggestions";
+	public static final String PREP_TYPED_TOPICS = "typedTopics";
+	/** The quiz taken, a {@code Quiz}; the attempt at it, a {@code QuizAttempt}; and its question shown, from 0. */
+	public static final String PREP_QUIZ = "quiz";
+	public static final String PREP_ATTEMPT = "attempt";
+	public static final String PREP_QUIZ_INDEX = "index";
+	/** The quiz's study topic, a {@code StudyTopic}, when it's on one. */
+	public static final String PREP_QUIZ_TOPIC = "quizTopic";
+	/** Whether a quiz on the mistakes of the quiz shown waits for the AI Assistant. */
+	public static final String PREP_MISTAKES_ASKED = "mistakesAsked";
+	/** How much right, out of 100, passes a quiz. */
+	public static final String PREP_PASS_PERCENT = "passPercent";
+	/** Why the answer to a quiz's question wasn't kept: nothing was chosen. */
+	public static final String PREP_QUIZ_HINT = "quizHint";
 }

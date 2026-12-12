@@ -25,7 +25,7 @@ needs no API key and sends nothing anywhere.
 |---|---|
 | 📋 **[Tracking jobs](Tracking-jobs)** | The jobs as a list or a board, the calendar and reminders, statistics, export and import |
 | 🔎 **[Finding jobs](Finding-jobs)** | The AI Assistant page, the Search Builder, the watchlist, Who's hiring, and how well you fit |
-| 📄 **[Your CV and applying](CV-and-applying)** | The CV, tailored CVs, cover letters, messages, interview prep, Auto-apply |
+| 📄 **[Your CV and applying](CV-and-applying)** | The CV, tailored CVs, cover letters, messages, interview briefs and practice, Auto-apply |
 | 💶 **[Offers and salaries](Offers-and-salaries)** | What jobs and the market pay, offers side by side, negotiating |
 | ✉️ **[Inbox](Inbox)** | Recruiters' emails turned into updates of your jobs |
 | 🤖 **[AI assistant](AI-assistant)** | Connecting Claude Code or Codex, and what they do for you |

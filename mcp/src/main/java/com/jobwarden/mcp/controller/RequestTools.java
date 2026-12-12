@@ -1,11 +1,13 @@
 package com.jobwarden.mcp.controller;
 
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.jobwarden.apply.service.AutoApplyService;
@@ -27,6 +29,7 @@ import com.jobwarden.jobs.dto.FollowUp;
 import com.jobwarden.jobs.enums.ApplicationSort;
 import com.jobwarden.jobs.enums.ApplicationStatus;
 import com.jobwarden.jobs.service.ApplicationService;
+import com.jobwarden.prep.enums.AskKind;
 import com.jobwarden.search.WorkType;
 import com.jobwarden.watchlist.dto.WatchedCompany;
 import com.jobwarden.watchlist.service.WatchlistService;
@@ -109,6 +112,8 @@ class RequestTools implements McpToolSet {
 	private final DiscoverTools searches;
 
 	private final FitTools fits;
+
+	private final InterviewPrepTools prepTools;
 
 	private final AutoApplyService autoApply;
 
@@ -211,13 +216,20 @@ class RequestTools implements McpToolSet {
 			.map(recruiter -> new RecruiterRef(recruiter.name(), recruiter.profileUrl()))
 			.toList() : List.of();
 		List<String> companies = (kind == AiRequestKind.FIND_RECRUITERS) ? companies(userId) : List.of();
-		Long jobId = request.applicationId();
-		ApplicationDetails job = (kind.isAboutAJob() && jobId != null) ? this.applications.findById(userId, jobId)
+		Long prepId = request.prepId();
+		InterviewPrepTools.PrepRequestView prep = (kind.isAboutAPrep() && prepId != null)
+				? this.prepTools.requestView(userId, prepId) : null;
+		// A prep for a job brings the job along, as a request about the job does
+		Long jobId = (prep != null) ? prep.prep().jobId() : request.applicationId();
+		ApplicationDetails job = ((kind.isAboutAJob() || prep != null) && jobId != null) ? this.applications
+			.findById(userId, jobId)
 			.orElse(null) : null;
 		List<RecipientRef> recipients = (kind == AiRequestKind.WRITE_OUTREACH && job != null) ? recipients(userId, job)
 				: List.of();
 		String baseLetter = (kind == AiRequestKind.WRITE_COVER_LETTER) ? baseLetter(userId, job) : null;
-		List<StoryTools.StoryView> bank = (kind == AiRequestKind.PREPARE_INTERVIEW) ? this.stories.views(userId) : List.of();
+		boolean tellsStories = kind == AiRequestKind.PREPARE_INTERVIEW
+				|| (prep != null && InterviewPrepTools.aboutAnswers(prep));
+		List<StoryTools.StoryView> bank = tellsStories ? this.stories.views(userId) : List.of();
 		// Only the names: the boards are JobWarden's to read
 		List<String> watched = (taste != null) ? this.watchlist.findCompanies(userId)
 			.stream()
@@ -242,13 +254,17 @@ class RequestTools implements McpToolSet {
 					: bank.subList(stories.size(), bank.size()).stream().map(StoryTools.StoryView::title).toList();
 			// An interview's bank bigger than a request hands out: the steps say where the rest is
 			// Every call of it names the profile: one the assistant's own configuration names may be another
+			String steps = (prep == null) ? RequestInstructions.of(request)
+					: RequestInstructions.of(request, prep.asks()
+						.stream()
+						.map(InterviewPrepTools.AskView::kind)
+						.collect(Collectors.toCollection(() -> EnumSet.noneOf(AskKind.class))));
 			String instructions = "Pass profile_id " + userId + " to every JobWarden tool you call for it.\n"
-					+ ((kind == AiRequestKind.PREPARE_INTERVIEW && !storyTitles.isEmpty())
-							? RequestInstructions.of(request) + "\nstory_titles are more stories, which list_stories gives in full."
-							: RequestInstructions.of(request));
+					+ ((tellsStories && !storyTitles.isEmpty())
+							? steps + "\nstory_titles are more stories, which list_stories gives in full." : steps);
 			CvTools.CvView cv = cv(userId, request, fileTextMax, fieldTextMax);
 			details = new RequestDetails(request.id(), kind, instructions, requirements(request), taste, followed,
-					companies, watched, recipients, searches, toScore, stories, storyTitles, baseLetter,
+					companies, watched, recipients, searches, toScore, stories, storyTitles, baseLetter, prep,
 					(job != null) ? JobTools.details(job, descriptionMax) : null, cv);
 			int excess = results().writeValueAsString(details).length() - REQUEST_MAX_LENGTH;
 			if (excess <= 0) {
@@ -289,7 +305,7 @@ class RequestTools implements McpToolSet {
 	private CvTools.@Nullable CvView cv(long userId, AiRequest request, int fileTextMax, int fieldTextMax) {
 		return switch (request.kind()) {
 			case TAILOR_CV -> this.cvs.viewForRequest(userId, CvTools.Depth.FULL, fileTextMax, fieldTextMax);
-			case PREPARE_INTERVIEW, SCORE_JOB, SCORE_JOBS, WRITE_COVER_LETTER, WRITE_STORIES ->
+			case PREPARE_INTERVIEW, SCORE_JOB, SCORE_JOBS, WRITE_COVER_LETTER, WRITE_STORIES, PREP ->
 				this.cvs.viewForRequest(userId, CvTools.Depth.POINTS, fileTextMax, fieldTextMax);
 			case FIND_JOBS_FOR_CV, WRITE_PROJECTS, WRITE_OUTREACH, NEGOTIATE_OFFER ->
 				this.cvs.viewForRequest(userId, CvTools.Depth.BRIEF, fileTextMax, fieldTextMax);
@@ -430,7 +446,8 @@ class RequestTools implements McpToolSet {
 	 * @param stories for an interview: the story bank
 	 * @param storyTitles for drafting stories: those the bank has
 	 * @param baseLetter for a cover letter: the person's own, filled in for the job
-	 * @param job for a request about one job: the job, as get_job gives it
+	 * @param prep for an interview prep: the prep, what the profile asked for on it, and the questions that's about
+	 * @param job for a request about one job, or a prep for one: the job, as get_job gives it
 	 * @param cv for what's written from the CV: the CV, as get_cv gives it
 	 */
 	record RequestDetails(long requestId, AiRequestKind kind, String instructions,
@@ -438,7 +455,8 @@ class RequestTools implements McpToolSet {
 			List<String> companies, List<String> watchedCompanies, List<RecipientRef> recipients,
 			List<DiscoverTools.SearchView> savedSearches, List<FitTools.JobRef> jobsToScore,
 			List<StoryTools.StoryView> stories, List<String> storyTitles, @Nullable String baseLetter,
-			JobTools.@Nullable JobDetails job, CvTools.@Nullable CvView cv) {
+			InterviewPrepTools.@Nullable PrepRequestView prep, JobTools.@Nullable JobDetails job,
+			CvTools.@Nullable CvView cv) {
 	}
 
 	/**

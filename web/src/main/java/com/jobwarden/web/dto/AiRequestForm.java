@@ -44,11 +44,12 @@ public record AiRequestForm(
 	public static final int NOTES_MAX_LENGTH = 2000;
 
 	/**
-	 * A request about one job is made from the job's page, not with the presets.
+	 * A request about one job is made from the job's page, and one about an interview prep from the prep's: not with
+	 * the presets.
 	 */
 	@AssertTrue(message = "{validation.ai.kind.required}")
 	public boolean isPreset() {
-		return this.kind == null || !this.kind.isAboutAJob();
+		return this.kind == null || !(this.kind.isAboutAJob() || this.kind.isAboutAPrep());
 	}
 
 	public AiRequirements toRequirements() {

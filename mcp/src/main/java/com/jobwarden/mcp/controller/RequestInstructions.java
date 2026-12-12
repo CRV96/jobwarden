@@ -1,11 +1,14 @@
 package com.jobwarden.mcp.controller;
 
+import java.util.EnumSet;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import com.jobwarden.cv.dto.OutreachDraft;
 import com.jobwarden.discover.dto.AiRequest;
 import com.jobwarden.discover.enums.AiRequestKind;
+import com.jobwarden.prep.enums.AskKind;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -43,6 +46,13 @@ final class RequestInstructions {
 	 * the steps name as it's named there.
 	 */
 	static String of(AiRequest request) {
+		return of(request, EnumSet.allOf(AskKind.class));
+	}
+
+	/**
+	 * @param asked for a PREP request: the kinds of asks it hands out, whose steps it needs
+	 */
+	static String of(AiRequest request, Set<AskKind> asked) {
 		long id = request.id();
 		int max = request.requirements().maxJobs();
 		String finish = "Finally, call finish_request with request_id " + id + " and a short summary; done false and why "
@@ -117,6 +127,7 @@ final class RequestInstructions {
 			case WRITE_STORIES -> WRITE_STORIES_STEPS;
 			case RESEARCH_COMPANY -> researchCompany(request.applicationId());
 			case FIND_LOGO -> findLogo(request.applicationId());
+			case PREP -> prep(request.prepId(), asked);
 		};
 		return "Request " + id + " from JobWarden: " + describe(request.kind()) + ".\n" + steps + finish;
 	}
@@ -143,6 +154,7 @@ final class RequestInstructions {
 			case WRITE_STORIES -> "draft stories for the profile's story bank, the STAR way, from its CV";
 			case RESEARCH_COMPANY -> "find out about one job's company: reviews, salaries, benefits, news and interviews";
 			case FIND_LOGO -> "find one job's company logo";
+			case PREP -> "do what the profile asked for on one interview prep: questions, drafts, reviews, study notes, quizzes";
 		};
 	}
 
@@ -427,6 +439,78 @@ final class RequestInstructions {
 				- sources: the addresses you read.
 				Save it with save_interview_brief and job_id %1$d.
 				""".formatted(jobId);
+	}
+
+	/**
+	 * What the profile asked for on an interview prep, done at once: questions written, answers drafted, reviewed and
+	 * compared, topics to study written up, quizzes written. The assistant's versions go beside the person's; the person
+	 * decides. Only the steps for what it asked.
+	 */
+	private static String prep(@Nullable Long prepId, Set<AskKind> asked) {
+		StringBuilder steps = new StringBuilder("""
+				prep.prep is what the prep is for (title, kind, topic, the job); prep.has the \
+				questions it has; prep.asks what the profile asked you for, in order, and prep.questions the questions \
+				they're about, with their answer's versions (MINE the person's, AI yours) and its last review. job is \
+				the posting when it's for one, cv the CV, stories the person's story bank, told the STAR way.
+				Write in the language of the prep's questions. Do each ask:
+				""");
+		if (asked.contains(AskKind.QUESTIONS)) {
+			steps.append("""
+					- QUESTIONS: write questions it hasn't, as the note says, else eight to twelve, each with looking_for, \
+					what they want to hear. TECHNICAL: about the topic, from the basics to what seniors get, each with \
+					key_points. For a job: those its posting and company make likely; search the web for the company with \
+					interview questions (Glassdoor, Reddit, Blind), read the two to four best with a short question each, \
+					and give source_url where you read one. Save them with save_prep_questions and prep_id %1$d.
+					""");
+		}
+		if (asked.contains(AskKind.DRAFT)) {
+			steps.append("""
+					- DRAFT: an answer the person would say, in their words, from cv and stories: a minute spoken (120 to \
+					180 words) for HR; a story the STAR way, with its result, for BEHAVIORAL; the key points with an example \
+					for TECHNICAL. Only what they support: where something's missing, put the question in brackets, e.g. \
+					[Which year?]. Save it with save_prep_answer, with the story_ids it tells.
+					""");
+		}
+		if (asked.contains(AskKind.REVIEW)) {
+			steps.append("""
+					- REVIEW: review the version answer_id names as the interviewer would hear it: verdict, what works, what \
+					to fix, risks (a red flag, a claim they can't back), tighter, a better version in their voice; reply to \
+					the note when there is one. Save it with save_prep_feedback.
+					""");
+		}
+		if (asked.contains(AskKind.COMPARE)) {
+			steps.append("""
+					- COMPARE: pick the version to use, best_answer_id, and say why in a sentence or two, with a review of \
+					it; reply to the note when there is one. Save it with save_prep_feedback.
+					""");
+		}
+		if (asked.contains(AskKind.STUDY)) {
+			steps.append("""
+					- STUDY: without topic_id, a study plan as the note says, else for the prep's topic, or for the job from \
+					its posting and what cv lacks: four to eight topics, prep.topics' left out, the most needed first \
+					(priority MUST, SHOULD, NICE). With topic_id, that topic of prep.topics. Each with why it matters here; \
+					notes to read, an overview in short paragraphs with an example where it helps (300 to 700 words); \
+					key_points to be able to say; and two to five resources: the official documentation first, then good \
+					online courses (the vendor's own, Coursera, edX, Udemy, Pluralsight, freeCodeCamp...), books, videos, \
+					found with your web search, never a link you guessed; free when you know. Save them with \
+					save_study_topics and prep_id %1$d, with topic_id for the one asked about; with a plan, suggestions \
+					too: six to ten more topics worth learning, a few words each, for the person to pick.
+					""");
+		}
+		if (asked.contains(AskKind.QUIZ)) {
+			steps.append("""
+					- QUIZ: eight to twelve multiple-choice questions on topic_id's topic (prep.topics has its notes), else \
+					as the note says, else on the prep's topic; with quiz_id, on prep.mistakes, asked another way. From the \
+					basics to what seniors get; four options each, plausible, one right, or a few where the question needs \
+					it (correct is a list of indexes from 0); an explanation of why. Save it with save_prep_quiz and \
+					prep_id %1$d, with the topic_id, and from_quiz_id for mistakes.
+					""");
+		}
+		steps.append("""
+				Never rewrite the person's versions: yours go beside them. prep.asks_left are left for the next request.
+				In the summary: what you did for each ask.
+				""");
+		return steps.toString().formatted(prepId);
 	}
 
 }

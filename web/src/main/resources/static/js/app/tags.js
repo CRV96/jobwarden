@@ -1,10 +1,12 @@
 import { fill } from './text.js';
 
 /*
- * The search page's fields of chips (data-tag-field="<name>"). Each chip holds a hidden input of that name, so the form
- * sends one value per chip; the list under the field suggests what to add, filtered by what's typed. Enter adds the
- * highlighted suggestion, or else the text; in a field with data-split-commas, so does a comma. Backspace in the empty
- * field removes the last chip. Each change fires the form's change event: HTMX then asks for the queries again.
+ * Fields of chips (data-tag-field="<name>"), on the search page and the interview prep's Study tab. Each chip holds a
+ * hidden input of that name, so the form sends one value per chip; the list under the field suggests what to add,
+ * filtered by what's typed. Enter adds the highlighted suggestion, or else the text; in a field with
+ * data-split-commas, so does a comma. Enter in the empty field sends the form when it has data-enter-sends. Backspace
+ * in the empty field removes the last chip. Each change fires the form's change event: HTMX then asks for the queries
+ * again. When the form is sent, what's typed and not a chip yet becomes one, so it isn't lost.
  */
 const MAX_SUGGESTIONS = 8;
 
@@ -124,10 +126,12 @@ document.addEventListener('keydown', (event) => {
 	}
 	const field = input.closest('[data-tag-field]');
 	if (event.key === 'Enter') {
-		// Not the form's submit: the text becomes a chip
+		// Not the form's submit: the text becomes a chip; with nothing typed, the form is sent if it says so
 		event.preventDefault();
 		if (input.value.trim() || field.querySelector('[role="option"][aria-selected="true"]:not([hidden])')) {
 			addTyped(field);
+		} else if (input.form?.hasAttribute('data-enter-sends')) {
+			input.form.requestSubmit();
 		}
 	} else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
 		event.preventDefault();
@@ -141,6 +145,32 @@ document.addEventListener('keydown', (event) => {
 		}
 	}
 });
+
+/** What's typed in the form's fields of chips and isn't a chip yet becomes one, before the form is sent. */
+function addWhatsTyped(form) {
+	for (const field of form.querySelectorAll('[data-tag-field]')) {
+		const input = field.querySelector('.tag-text');
+		if (input.value.trim()) {
+			(field.dataset.splitCommas ? input.value.split(',') : [input.value]).forEach((value) => addTag(field, value));
+			input.value = '';
+		}
+	}
+}
+
+// Before HTMX reads the form: its listeners are on the form and the buttons, these on the document, capturing first.
+// A submit button, or one that sends the form elsewhere (hx-post), e.g. the Study tab's plan; not the others.
+document.addEventListener('submit', (event) => {
+	if (event.target instanceof HTMLFormElement) {
+		addWhatsTyped(event.target);
+	}
+}, true);
+
+document.addEventListener('click', (event) => {
+	const button = event.target instanceof Element ? event.target.closest('button') : null;
+	if (button?.form && (button.type === 'submit' || button.hasAttribute('hx-post'))) {
+		addWhatsTyped(button.form);
+	}
+}, true);
 
 /** data-remove-tag: removes its chip from a field of chips. */
 export function removeChip(target) {

@@ -86,6 +86,9 @@ public class AiRequestEntity {
 	/** The job it's about, for a kind that is about one */
 	private @Nullable Long applicationId;
 
+	/** The prep module's interview prep it's about, for a kind that is about one: by plain id, across the modules */
+	private @Nullable Long prepId;
+
 	public AiRequestEntity(long userId, AiRequestKind kind, AiRequirements requirements, @Nullable Long applicationId) {
 		this.userId = userId;
 		this.kind = kind;
@@ -101,6 +104,12 @@ public class AiRequestEntity {
 		this.recency = requirements.recency();
 		this.useCv = requirements.useCv();
 		this.maxJobs = requirements.maxJobs();
+	}
+
+	public AiRequestEntity(long userId, AiRequestKind kind, AiRequirements requirements, @Nullable Long applicationId,
+			@Nullable Long prepId) {
+		this(userId, kind, requirements, applicationId);
+		this.prepId = prepId;
 	}
 
 	public AiRequirements toRequirements() {

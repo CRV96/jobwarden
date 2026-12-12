@@ -17,9 +17,10 @@ import org.springframework.web.util.HtmlUtils;
 /**
  * A job's description as its page shows it (applications/fragments :: description): paragraphs, lists, bold and
  * italics, which the profile gives it on the page and which are kept as Markdown, so the text reads the same to the AI
- * Assistant, in a CSV file or where it's shared: {@code **bold**}, {@code *italics*}, and a line starting with
- * {@code - }, {@code * } or {@code 1. } for a point of a list. A posting saved as plain text shows as it was, its
- * {@code •} lines as a list, and its web addresses as links, as {@link Links} makes them.
+ * Assistant, in a CSV file or where it's shared: {@code **bold**}, {@code *italics*}, {@code `code`}, and a line
+ * starting with {@code - }, {@code * } or {@code 1. } for a point of a list. A posting saved as plain text shows as it
+ * was, its {@code •} lines as a list, and its web addresses as links, as {@link Links} makes them. The study notes of
+ * an interview prep show the same way.
  * <p>
  * Everything of the text is escaped before a tag is made, and what's made goes through jsoup's allow-list as well: a
  * description shows these tags alone, and links only to http(s) addresses, in a new tab.
@@ -41,13 +42,24 @@ public class RichText {
 	/** One star each side, not two, and not inside a word: 5*3*2 stays as it is. */
 	private static final Pattern ITALICS = Pattern.compile("(?<![*\\w])\\*(?=[^\\s*])(.+?)(?<=[^\\s*])\\*(?![*\\w])");
 
+	/**
+	 * Code, e.g. a method's or a setting's name: shown as it's written, never bold, italics or a link inside. Something
+	 * between the backticks, not starting or ending with a space: a lone backtick stays as it is.
+	 */
+	private static final Pattern CODE = Pattern.compile("`(?=[^`\\s])([^`]++)(?<=[^`\\s])`");
+
 	/** Where a web address was, while the rest of the line is escaped and formatted: no text has this character. */
 	private static final char LINK_MARK = '\u0000';
 
 	private static final Pattern LINK_PLACE = Pattern.compile(LINK_MARK + "(\\d+)" + LINK_MARK);
 
+	/** Where code was, as {@link #LINK_MARK} is for a web address. */
+	private static final char CODE_MARK = '\u0001';
+
+	private static final Pattern CODE_PLACE = Pattern.compile(CODE_MARK + "(\\d+)" + CODE_MARK);
+
 	private static final Safelist ALLOWED = Safelist.none()
-		.addTags("p", "br", "strong", "em", "ul", "ol", "li", "a")
+		.addTags("p", "br", "strong", "em", "code", "ul", "ol", "li", "a")
 		.addAttributes("a", "href", "class")
 		.addProtocols("a", "href", "http", "https")
 		.addEnforcedAttribute("a", "target", "_blank")
@@ -83,12 +95,41 @@ public class RichText {
 	}
 
 	/**
-	 * A line's words escaped, its web addresses as links, and its bold and italics as tags.
+	 * A line's words escaped, its code and web addresses set aside and put back as tags, and its bold and italics as
+	 * tags.
 	 */
 	private String inline(String line) {
+		String text = line.replace(LINK_MARK, ' ').replace(CODE_MARK, ' ');
+		List<String> codes = new ArrayList<>();
 		List<String> addresses = new ArrayList<>();
 		StringBuilder marked = new StringBuilder();
-		for (Links.Part part : this.links.parts(line.replace(LINK_MARK, ' '))) {
+		Matcher code = CODE.matcher(text);
+		int at = 0;
+		while (code.find()) {
+			markLinks(text.substring(at, code.start()), marked, addresses);
+			marked.append(CODE_MARK).append(codes.size()).append(CODE_MARK);
+			codes.add(code.group(1));
+			at = code.end();
+		}
+		markLinks(text.substring(at), marked, addresses);
+		String html = HtmlUtils.htmlEscape(marked.toString());
+		html = BOLD.matcher(html).replaceAll("<strong>$1</strong>");
+		html = ITALICS.matcher(html).replaceAll("<em>$1</em>");
+		html = LINK_PLACE.matcher(html).replaceAll(found -> {
+			String address = HtmlUtils.htmlEscape(addresses.get(Integer.parseInt(found.group(1))));
+			return Matcher.quoteReplacement(
+					"<a class=\"link break-all\" href=\"" + address + "\">" + address + "</a>");
+		});
+		return CODE_PLACE.matcher(html)
+			.replaceAll(found -> Matcher.quoteReplacement(
+					"<code>" + HtmlUtils.htmlEscape(codes.get(Integer.parseInt(found.group(1)))) + "</code>"));
+	}
+
+	/**
+	 * Adds the text, its web addresses as marks of where they were.
+	 */
+	private void markLinks(String text, StringBuilder marked, List<String> addresses) {
+		for (Links.Part part : this.links.parts(text)) {
 			if (part.link()) {
 				marked.append(LINK_MARK).append(addresses.size()).append(LINK_MARK);
 				addresses.add(part.text());
@@ -96,14 +137,6 @@ public class RichText {
 				marked.append(part.text());
 			}
 		}
-		String html = HtmlUtils.htmlEscape(marked.toString());
-		html = BOLD.matcher(html).replaceAll("<strong>$1</strong>");
-		html = ITALICS.matcher(html).replaceAll("<em>$1</em>");
-		return LINK_PLACE.matcher(html).replaceAll(found -> {
-			String address = HtmlUtils.htmlEscape(addresses.get(Integer.parseInt(found.group(1))));
-			return Matcher.quoteReplacement(
-					"<a class=\"link break-all\" href=\"" + address + "\">" + address + "</a>");
-		});
 	}
 
 	/**

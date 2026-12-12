@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<!--/* The Quizzes tab of an interview prep (PrepQuizController), in prep-main. Without a quiz taken: the quizzes, the
+       latest first (quizzes), each with its best score, passed or not, and starting it; those asked of the AI Assistant
+       and on their way; and asking for one, on a study topic or as the note says.
+       Taking one (quiz, attempt, and the question shown, index, from 0): its questions as a row of steps, marked as
+       they're answered; the question shown, to answer (quizHint: nothing was chosen), or marked, with why; and once
+       they're all answered and none is asked for (index past the last), the score, passed at passPercent or not, what
+       was right and wrong, and what next: again, a quiz on the mistakes (mistakesAsked: one is asked), the topic known
+       (quizTopic). */-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <!--/* Only fragments are taken from this file: the title is never shown */-->
+    <title>Interview prep · JobWarden</title>
+</head>
+<body>
+<!--/* A quiz from the AI Assistant, in the bar at the top of prep-main: on a study topic, or as the note says */-->
+<th:block th:fragment="quizzes-bar">
+    <form class="flex flex-wrap items-center gap-2" th:hx-post="@{/prep/{id}/ask(id=${prep.id}, tab='QUIZZES')}"
+          hx-target="#prep-main" hx-swap="outerHTML">
+        <input type="hidden" name="kind" value="QUIZ">
+        <span class="flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap">
+            <i class="ph ph-sparkle text-accent"></i><span th:text="#{interviewPrep.quizzes.ask.title}">A quiz from the AI Assistant</span>
+        </span>
+        <label class="flex min-w-0 items-center gap-1.5 max-sm:w-full" th:unless="${topics.isEmpty()}">
+            <span class="text-xs text-ink/60" th:text="#{interviewPrep.quizzes.ask.topic}">On</span>
+            <select class="input w-auto max-w-[260px] min-w-0 max-sm:max-w-none max-sm:flex-1" name="topicId">
+                <option value="" th:text="#{interviewPrep.quizzes.ask.anyTopic}">What the note says</option>
+                <option th:each="topic : ${topics}" th:value="${topic.id}" th:text="${topic.title}">Consumer groups</option>
+            </select>
+        </label>
+        <label class="flex min-w-[200px] flex-1 items-center gap-1.5">
+            <span class="sr-only" th:text="#{interviewPrep.quizzes.ask.note}">What about</span>
+            <input class="input" type="text" name="note" maxlength="500" th:placeholder="#{interviewPrep.quizzes.ask.placeholder}">
+        </label>
+        <button class="btn btn-secondary" type="submit">
+            <i class="ph ph-exam"></i><span th:text="#{interviewPrep.quizzes.ask}">Ask for a quiz</span>
+        </button>
+    </form>
+</th:block>
+
+<th:block th:fragment="quizzes">
+    <!--/* The quizzes, and those on their way; asking for one is in the bar at the top (quizzes-bar) */-->
+    <th:block th:if="${quiz == null}" th:with="asked=${prep.asks.?[kind.name() == 'QUIZ']}">
+        <section class="flex min-w-0 flex-col gap-3" aria-labelledby="prep-quizzes-title">
+            <h2 id="prep-quizzes-title" class="sr-only" th:text="#{interviewPrep.tab.QUIZZES}">Quizzes</h2>
+            <div class="card flex items-start gap-3 p-4" th:if="${quizzes.isEmpty() and asked.isEmpty()}">
+                <i class="ph ph-exam text-[22px] text-accent"></i>
+                <div class="flex flex-col gap-1">
+                    <div class="font-semibold" th:text="#{interviewPrep.quizzes.empty.title}">No quizzes yet</div>
+                    <p class="text-[13px] text-pretty text-ink/65" th:text="#{interviewPrep.quizzes.empty.body(${passPercent})}">Ask the AI Assistant for a quiz on a topic: multiple-choice questions, from the basics to what seniors get, each marked as you answer it, with why. 70% passes.</p>
+                </div>
+            </div>
+            <ul class="grid gap-3 md:grid-cols-2 xl:grid-cols-3" th:unless="${quizzes.isEmpty() and asked.isEmpty()}">
+                <!--/* On their way: asked, not written yet */-->
+                <li class="flex items-start gap-3 rounded-xl border border-dashed border-accent/40 p-4" th:each="ask : ${asked}"
+                    th:with="topic=${ask.topicId != null} ? ${topicsById.get(ask.topicId)}, of=${ask.quizId != null} ? ${quizzesById.get(ask.quizId)}">
+                    <i class="ph ph-hourglass-medium text-lg text-accent"></i>
+                    <div class="min-w-0 flex-1">
+                        <div class="text-[13px] font-medium text-pretty"
+                             th:text="${of != null} ? #{interviewPrep.ask.mistakesOf(${of.title})} : (${topic != null} ? ${topic.title} : (${ask.note} ?: #{interviewPrep.ask.forPrep}))">Kafka basics</div>
+                        <div class="text-xs text-ink/55" th:text="#{interviewPrep.quizzes.onItsWay}">Asked of the AI Assistant: start it above.</div>
+                    </div>
+                </li>
+                <li class="card flex flex-col gap-3 p-4" th:each="item : ${quizzes}"
+                    th:with="best=${item.best().orElse(null)}, going=${item.unfinished().orElse(null)},
+                             topic=${item.topicId != null} ? ${topicsById.get(item.topicId)}, taken=${item.finished().size()}">
+                    <div class="flex items-start gap-2.5">
+                        <i class="ph text-lg" th:classappend="${item.passed} ? 'ph-seal-check text-success' : 'ph-exam text-accent'"
+                           th:title="${item.passed} ? #{interviewPrep.quiz.passed}"></i>
+                        <div class="min-w-0 flex-1">
+                            <a class="font-medium text-pretty hover:underline" th:href="@{/prep/{id}/quizzes/{quiz}(id=${prep.id}, quiz=${item.id})}"
+                               th:text="${item.title}">Kafka basics</a>
+                            <div class="text-xs text-ink/55">
+                                <span th:text="#{interviewPrep.quiz.questions(${item.questions.size()})}">10 questions</span>
+                                <span th:if="${topic}" th:text="|· ${topic.title}|">· Consumer groups</span>
+                                <span th:if="${taken > 0}" th:text="|· #{interviewPrep.quiz.taken(${taken})}|">· taken twice</span>
+                            </div>
+                        </div>
+                        <span class="tag tabular-nums" th:if="${best}" th:classappend="${item.passed} ? 'st-offer' : 'st-interviewing'"
+                              th:text="#{interviewPrep.quiz.best(${best.percent()})}">Best: 80%</span>
+                    </div>
+                    <div class="mt-auto flex flex-wrap items-center gap-1.5">
+                        <button class="btn btn-primary px-2.5 py-1 text-xs" type="button"
+                                th:hx-post="@{/prep/{id}/quizzes/{quiz}/start(id=${prep.id}, quiz=${item.id})}" hx-target="#prep-main"
+                                hx-swap="outerHTML show:#prep-quiz:top">
+                            <i class="ph" th:classappend="${going != null} ? 'ph-play' : (${best != null} ? 'ph-arrow-counter-clockwise' : 'ph-play')"></i>
+                            <span th:text="${going != null} ? #{interviewPrep.quiz.continue(${going.answered() + 1}, ${going.total})} : (${best != null} ? #{interviewPrep.quiz.again} : #{interviewPrep.quiz.start})">Start</span>
+                        </button>
+                        <a class="btn btn-ghost px-2 py-1 text-xs" th:if="${best}"
+                           th:href="@{/prep/{id}/quizzes/{quiz}/attempts/{a}(id=${prep.id}, quiz=${item.id}, a=${item.last().get().id})}"
+                           th:text="#{interviewPrep.quiz.lastScore}">Last score</a>
+                        <span class="flex-1"></span>
+                        <button class="btn btn-ghost px-1.5 py-1 text-xs" type="button"
+                                th:hx-post="@{/prep/{id}/quizzes/{quiz}/delete(id=${prep.id}, quiz=${item.id})}"
+                                th:hx-confirm="#{interviewPrep.quiz.deleteConfirm}" hx-target="#prep-main" hx-swap="outerHTML"
+                                th:title="#{action.delete}" th:aria-label="#{action.delete}">
+                            <i class="ph ph-trash"></i>
+                        </button>
+                    </div>
+                </li>
+            </ul>
+        </section>
+
+    </th:block>
+
+    <!--/* Taking a quiz */-->
+    <!--/* Each answer, question and score shows the quiz from its top (show:#prep-quiz:top), below the bar at the top */-->
+    <section id="prep-quiz" class="card flex scroll-mt-4 flex-col gap-4 p-4 sm:p-5" th:if="${quiz != null}" aria-labelledby="prep-quiz-title"
+             th:with="total=${quiz.questions.size()}, results=${index >= total},
+                      base=@{/prep/{id}/quizzes/{quiz}/attempts/{a}(id=${prep.id}, quiz=${quiz.id}, a=${attempt.id})}">
+        <div class="flex flex-wrap items-start gap-3">
+            <div class="min-w-0 flex-1">
+                <a class="link mb-1 inline-flex items-center gap-1 text-xs" th:href="@{/prep/{id}/quizzes(id=${prep.id})}">
+                    <i class="ph ph-arrow-left"></i><span th:text="#{interviewPrep.quizzes.all}">All quizzes</span>
+                </a>
+                <h2 id="prep-quiz-title" class="text-lg font-semibold text-pretty" th:text="${quiz.title}">Kafka basics</h2>
+                <a class="link text-xs" th:if="${quizTopic}" th:href="@{/prep/{id}/study(id=${prep.id})} + |#topic-${quizTopic.id}|"
+                   th:text="#{interviewPrep.quiz.topic(${quizTopic.title})}">Study: Consumer groups</a>
+            </div>
+            <div class="text-right text-xs text-ink/60 tabular-nums">
+                <div th:text="#{interviewPrep.quiz.answered(${attempt.answered()}, ${total})}">3 of 10 answered</div>
+                <div th:text="#{interviewPrep.quiz.right(${attempt.score})}">2 right</div>
+            </div>
+        </div>
+
+        <!--/* Every question, a step: right, wrong, not answered yet; the one shown ringed */-->
+        <nav class="flex flex-wrap items-center gap-1.5" th:aria-label="#{interviewPrep.quiz.steps}">
+            <a class="grid size-7 place-items-center rounded-full text-xs font-medium tabular-nums transition-colors"
+               th:each="item, at : ${quiz.questions}"
+               th:with="done=${attempt.isAnswered(at.index)}, right=${done and item.isRight(attempt.answer(at.index))}"
+               th:classappend="(${right} ? 'bg-success/15 text-success' : (${done} ? 'bg-danger/12 text-danger' : 'bg-ink/6 text-ink/60 hover:bg-ink/10'))
+                               + (${at.index == index} ? ' ring-2 ring-accent ring-offset-1 ring-offset-surface' : '')"
+               th:href="|${base}?n=${at.count}|" th:hx-get="|${base}/question?n=${at.count}|" th:hx-push-url="|${base}?n=${at.count}|"
+               hx-target="#prep-main" hx-swap="outerHTML show:#prep-quiz:top" th:aria-current="${at.index == index} ? 'step'"
+               th:aria-label="${right} ? #{interviewPrep.quiz.step.right(${at.count})} : (${done} ? #{interviewPrep.quiz.step.wrong(${at.count})} : #{interviewPrep.quiz.step.open(${at.count})})"
+               th:text="${at.count}">1</a>
+            <a class="ml-1 grid size-7 place-items-center rounded-full text-xs" th:if="${attempt.finished}"
+               th:classappend="${results} ? 'bg-accent text-white' : 'bg-ink/6 text-ink/60 hover:bg-ink/10'"
+               th:href="${base}" th:hx-get="|${base}/question|" th:hx-push-url="${base}" hx-target="#prep-main" hx-swap="outerHTML show:#prep-quiz:top"
+               th:aria-current="${results} ? 'step'" th:title="#{interviewPrep.quiz.score}" th:aria-label="#{interviewPrep.quiz.score}">
+                <i class="ph ph-trophy"></i>
+            </a>
+        </nav>
+
+        <!--/* The question shown: to answer, or marked. Its options show in the attempt's own order (order), so taking it
+               again asks for the answers, not where they were; each is sent as its index in the quiz. The keys 1 to 9
+               choose them (data-quiz-keys, prep.js). */-->
+        <th:block th:unless="${results}"
+                  th:with="item=${quiz.questions[index]}, chosen=${attempt.answer(index)}, done=${chosen != null}, right=${done and item.isRight(chosen)},
+                           order=${attempt.order(index, item.options.size())}">
+            <div class="flex flex-col gap-1">
+                <div class="text-xs text-ink/55">
+                    <span th:text="#{interviewPrep.quiz.question(${index + 1}, ${total})}">Question 3 of 10</span>
+                    <span class="font-medium text-accent" th:if="${item.multiple}" th:text="|· #{interviewPrep.quiz.multiple}|">· Choose all that apply</span>
+                </div>
+                <h3 class="text-[15px] leading-6 font-semibold whitespace-pre-line text-pretty" th:text="${item.text}">What happens to a partition’s messages when a consumer in the group dies?</h3>
+            </div>
+
+            <form class="flex flex-col gap-2" th:unless="${done}" data-quiz-keys
+                  th:hx-post="|${base}/answer|" hx-target="#prep-main" hx-swap="outerHTML show:#prep-quiz:top">
+                <input type="hidden" name="n" th:value="${index + 1}">
+                <label class="flex cursor-pointer items-start gap-2.5 rounded-lg border border-line px-3 py-2.5 text-[13px] transition-colors hover:bg-ink/3 has-[:checked]:border-accent has-[:checked]:bg-accent/5"
+                       th:each="option, at : ${order}">
+                    <input class="mt-0.5" th:type="${item.multiple} ? 'checkbox' : 'radio'" name="option" th:value="${option}" th:autofocus="${at.first}">
+                    <span class="flex-1 text-pretty whitespace-pre-line" th:text="${item.options[option]}">They’re lost.</span>
+                    <kbd class="rounded border border-line px-1.5 text-[11px] text-ink/45 tabular-nums max-sm:hidden pointer-coarse:hidden"
+                         aria-hidden="true" th:if="${at.count <= 9}" th:text="${at.count}">1</kbd>
+                </label>
+                <p class="text-[13px] text-danger" role="alert" th:if="${quizHint}" th:text="#{interviewPrep.quiz.choose}">Choose an answer first.</p>
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                    <button class="btn btn-primary" type="submit"><i class="ph ph-check"></i><span th:text="#{interviewPrep.quiz.check}">Check</span></button>
+                    <span class="text-xs text-ink/50 max-sm:hidden pointer-coarse:hidden"
+                          th:text="#{interviewPrep.quiz.keys(${order.size() > 9 ? 9 : order.size()})}">Keys 1 to 4 choose, Enter checks</span>
+                </div>
+            </form>
+
+            <th:block th:if="${done}">
+                <p class="flex items-center gap-2 text-[15px] font-semibold" role="status" th:classappend="${right} ? 'text-success' : 'text-danger'">
+                    <i class="ph" th:classappend="${right} ? 'ph-check-circle' : 'ph-x-circle'"></i>
+                    <span th:text="${right} ? #{interviewPrep.quiz.isRight} : #{interviewPrep.quiz.isWrong}">Right</span>
+                </p>
+                <ul class="flex flex-col gap-2">
+                    <li class="flex items-start gap-2.5 rounded-lg border px-3 py-2.5 text-[13px]" th:each="option : ${order}"
+                        th:with="correct=${item.isCorrect(option)}, picked=${chosen.contains(option)}"
+                        th:classappend="${correct} ? 'border-success/50 bg-success/8' : (${picked} ? 'border-danger/50 bg-danger/8' : 'border-line text-ink/60')">
+                        <i class="ph mt-0.5" th:classappend="${correct} ? 'ph-check-circle text-success' : (${picked} ? 'ph-x-circle text-danger' : 'ph-circle text-ink/30')"></i>
+                        <span class="flex-1 text-pretty whitespace-pre-line" th:text="${item.options[option]}">They go to another consumer of the group.</span>
+                        <span class="text-xs whitespace-nowrap text-ink/55" th:if="${picked}" th:text="#{interviewPrep.quiz.yours}">Your answer</span>
+                        <span class="text-xs font-medium whitespace-nowrap text-success" th:if="${item.multiple and correct and !picked and !right}"
+                              th:text="#{interviewPrep.quiz.missed}">You missed this</span>
+                    </li>
+                </ul>
+                <div class="rounded-lg bg-ink/4 p-3 text-[13px] text-pretty text-ink/85" th:if="${item.explanation}">
+                    <span class="font-medium text-ink" th:text="#{interviewPrep.quiz.why}">Why:</span>
+                    <span class="whitespace-pre-line" th:text="${item.explanation}">The group rebalances, and another consumer takes the partition over from its last committed offset.</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                    <button class="btn btn-primary" type="button" autofocus th:if="${attempt.finished}"
+                            th:hx-get="|${base}/question|" th:hx-push-url="${base}" hx-target="#prep-main" hx-swap="outerHTML show:#prep-quiz:top">
+                        <i class="ph ph-trophy"></i><span th:text="#{interviewPrep.quiz.seeScore}">See your score</span>
+                    </button>
+                    <button class="btn btn-primary" type="button" autofocus th:unless="${attempt.finished}"
+                            th:hx-get="|${base}/question|" th:hx-push-url="${base}" hx-target="#prep-main" hx-swap="outerHTML show:#prep-quiz:top">
+                        <span th:text="#{interviewPrep.quiz.next}">Next question</span><i class="ph ph-arrow-right"></i>
+                    </button>
+                </div>
+            </th:block>
+        </th:block>
+
+        <!--/* The score, passed or not, what next, and every question again */-->
+        <th:block th:if="${results}" th:with="percent=${attempt.percent()}, passed=${attempt.passed}, best=${quiz.best().orElse(null)}, taken=${quiz.finished().size()}">
+            <div class="flex flex-wrap items-center gap-4 rounded-xl border p-4" role="status"
+                 th:classappend="${passed} ? 'border-success/40 bg-success/6' : 'border-danger/30 bg-danger/5'">
+                <div class="grid size-20 flex-none place-items-center rounded-full border-4 text-xl font-semibold tabular-nums"
+                     th:classappend="${passed} ? 'border-success text-success' : 'border-danger/70 text-danger'" th:text="|${percent}%|">80%</div>
+                <div class="flex min-w-[200px] flex-1 flex-col gap-0.5">
+                    <div class="text-lg font-semibold" th:text="${passed} ? #{interviewPrep.quiz.passed} : #{interviewPrep.quiz.notYet}">Passed</div>
+                    <div class="text-[13px] text-ink/70" th:text="#{interviewPrep.quiz.result(${attempt.score}, ${attempt.total}, ${passPercent})}">8 of 10 right · 70% passes</div>
+                    <div class="text-xs text-ink/55" th:if="${taken > 1}" th:text="#{interviewPrep.quiz.history(${best.percent()}, ${taken})}">Your best: 90% · taken 3 times</div>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <button class="btn btn-primary" type="button" autofocus
+                        th:hx-post="@{/prep/{id}/quizzes/{quiz}/start(id=${prep.id}, quiz=${quiz.id})}" hx-target="#prep-main" hx-swap="outerHTML show:#prep-quiz:top">
+                    <i class="ph ph-arrow-counter-clockwise"></i><span th:text="#{interviewPrep.quiz.again}">Take it again</span>
+                </button>
+                <button class="btn btn-secondary" type="button" th:if="${attempt.score < attempt.total and !mistakesAsked}"
+                        th:hx-post="|${base}/mistakes|" hx-target="#prep-main" hx-swap="outerHTML show:#prep-quiz:top">
+                    <i class="ph ph-sparkle"></i><span th:text="#{interviewPrep.quiz.mistakes}">Quiz me on my mistakes</span>
+                </button>
+                <span class="tag st-interviewing" th:if="${mistakesAsked}" th:text="#{interviewPrep.quiz.mistakes.asked}">A quiz on your mistakes is asked</span>
+                <button class="btn btn-secondary" type="button" th:if="${passed and quizTopic != null and quizTopic.status.name() != 'KNOWN'}"
+                        th:hx-post="|${base}/known|" hx-target="#prep-main" hx-swap="outerHTML show:#prep-quiz:top">
+                    <i class="ph ph-seal-check"></i><span th:text="#{interviewPrep.quiz.known(${quizTopic.title})}">I know Consumer groups</span>
+                </button>
+                <span class="tag st-offer" th:if="${quizTopic != null and quizTopic.status.name() == 'KNOWN'}"
+                      th:text="#{interviewPrep.quiz.isKnown}">Known</span>
+                <a class="btn btn-ghost" th:if="${quizTopic != null and !passed}" th:href="@{/prep/{id}/study(id=${prep.id})} + |#topic-${quizTopic.id}|">
+                    <i class="ph ph-books"></i><span th:text="#{interviewPrep.quiz.readNotes}">Read the notes again</span>
+                </a>
+            </div>
+
+            <ol class="flex flex-col divide-y divide-line rounded-lg border border-line" th:aria-label="#{interviewPrep.quiz.review}">
+                <li th:each="item, at : ${quiz.questions}" th:with="right=${item.isRight(attempt.answer(at.index))}">
+                    <a class="flex items-start gap-2.5 px-3 py-2 hover:bg-ink/3"
+                       th:href="|${base}?n=${at.count}|" th:hx-get="|${base}/question?n=${at.count}|" th:hx-push-url="|${base}?n=${at.count}|"
+                       hx-target="#prep-main" hx-swap="outerHTML show:#prep-quiz:top">
+                        <i class="ph mt-0.5" role="img" th:classappend="${right} ? 'ph-check-circle text-success' : 'ph-x-circle text-danger'"
+                           th:aria-label="${right} ? #{interviewPrep.quiz.isRight} : #{interviewPrep.quiz.isWrong}"></i>
+                        <span class="min-w-0 flex-1">
+                            <span class="block text-[13px] text-pretty" th:text="|${at.count}. ${item.text}|">1. What does a partition guarantee?</span>
+                            <span class="block text-xs text-pretty text-ink/60" th:unless="${right}"
+                                  th:text="#{interviewPrep.quiz.rightAnswer(${#strings.listJoin(item.rightOptions(), ' · ')})}">Right answer: The order of its messages</span>
+                        </span>
+                    </a>
+                </li>
+            </ol>
+        </th:block>
+    </section>
+</th:block>
+
+</body>
+</html>

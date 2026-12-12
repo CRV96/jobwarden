@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(~{::title}, ~{::main}, 'prep')}">
+<head>
+    <title th:text="|${prep.title} · #{interviewPrep.title} · JobWarden|">Acme: Senior Java Developer · Interview prep · JobWarden</title>
+</head>
+<body>
+<!--/* One interview prep (PrepController, PrepStudyController, PrepQuizController): prep is the Prep, prepJob the job
+       it's for while the profile has it. Below its header, the part that swaps (prep-main): what waits for the AI
+       Assistant, the tabs, and the tab shown (prepTab): the questions and the one picked (prep/questions), what to study
+       (prep/study), the quizzes and the one taken (prep/quizzes). */-->
+<main class="flex flex-col gap-5">
+    <header class="flex flex-wrap items-start gap-3">
+        <div class="min-w-[240px] flex-1">
+            <a class="link mb-1 inline-flex items-center gap-1 text-xs" th:href="@{/prep}">
+                <i class="ph ph-arrow-left"></i><span th:text="#{interviewPrep.title}">Interview prep</span>
+            </a>
+            <h1 class="page-title mb-1 text-pretty" th:text="${prep.title}">Acme: Senior Java Developer</h1>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink/60">
+                <span class="tag" th:text="#{|interviewPrep.kind.${prep.kind}|}">A job</span>
+                <span th:if="${prep.topic}" th:text="${prep.topic}">Java and Spring</span>
+                <a class="link" th:if="${prepJob}" th:href="@{/applications/{id}(id=${prepJob.id})}"
+                   th:text="${#strings.listJoin({prepJob.title, prepJob.company ?: ''}.?[#this != ''], ' · ')}">Senior Java Developer · Acme</a>
+            </div>
+        </div>
+        <div class="flex items-center gap-1.5">
+            <th:block th:replace="~{help/help :: how-it-works('interviewPrep')}"></th:block>
+            <button class="btn btn-ghost" type="button" data-toggle-hidden="prep-details" aria-expanded="false" aria-controls="prep-details">
+                <i class="ph ph-pencil-simple"></i><span th:text="#{interviewPrep.edit}">Details</span>
+            </button>
+            <button class="btn btn-ghost" type="button" th:hx-post="@{/prep/{id}/delete(id=${prep.id})}"
+                    th:hx-confirm="#{interviewPrep.deleteConfirm}" th:title="#{action.delete}" th:aria-label="#{action.delete}">
+                <i class="ph ph-trash"></i>
+            </button>
+        </div>
+    </header>
+
+    <!--/* Its details: the title and the topic */-->
+    <form id="prep-details" class="card flex flex-wrap items-end gap-3 p-4" method="post" th:action="@{/prep/{id}(id=${prep.id})}" hidden>
+        <label class="flex min-w-[220px] flex-1 flex-col gap-1">
+            <span class="text-xs text-ink/60" th:text="#{interviewPrep.prepTitle}">Title</span>
+            <input class="input" type="text" name="title" maxlength="120" required th:value="${prep.title}">
+        </label>
+        <label class="flex min-w-[180px] flex-1 flex-col gap-1">
+            <span class="text-xs text-ink/60" th:text="#{interviewPrep.topic}">Topic</span>
+            <input class="input" type="text" name="topic" maxlength="120" th:value="${prep.topic}"
+                   th:placeholder="#{interviewPrep.topic.placeholder}">
+        </label>
+        <button class="btn btn-primary" type="submit"><i class="ph ph-floppy-disk"></i><span th:text="#{cv.save}">Save</span></button>
+    </form>
+
+    <div th:replace="~{prep/prep :: prep-main}"></div>
+</main>
+
+<!--/* What swaps after each change: the assistant's part, the tabs with how far along each is, and the tab shown.
+       q and v: the question picked and the version of its answer shown, on the Questions tab. Not named main: that
+       would pick the page's <main> too, which includes it. */-->
+<div id="prep-main" th:fragment="prep-main" class="flex flex-col gap-4"
+     th:with="q=${question != null} ? ${question.id}, v=${version != null} ? ${version.id}, tab=${prepTab.name()}">
+    <p class="flex items-start gap-2 rounded-lg border border-danger/30 bg-danger/8 px-3 py-2 text-[13px] text-pretty text-danger"
+       role="alert" th:if="${prepError}">
+        <i class="ph ph-warning-circle mt-0.5"></i><span th:text="${prepError}">An answer keeps at most 6 versions.</span>
+    </p>
+
+    <section th:replace="~{prep/prep :: assistant}"></section>
+
+    <!--/* What stays at the top while the tab scrolls (sticky.js keeps what's scrolled to below it): the tabs, each with
+           how far along it is, and the whole prep's, the questions ready, the topics known and the quizzes passed of all
+           of them; then the tab's own tools: on Study, the topics to learn; on Quizzes, a quiz to ask for. */-->
+    <div class="sticky top-0 z-20 -mx-8 flex flex-col gap-3 border-b border-line bg-canvas/95 px-8 py-3 backdrop-blur max-md:-mx-4 max-md:px-4"
+         data-sticky-bar>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2"
+             th:with="known=${topics.?[status.name() == 'KNOWN'].size()}, passed=${quizzes.?[passed].size()},
+                      all=${prep.questions.size() + topics.size() + quizzes.size()},
+                      percent=${all == 0} ? 0 : ${(prep.ready() + known + passed) * 100 / all}">
+            <!--/* On a phone the names alone, without the icons and counts; the bar below says how far along */-->
+            <nav class="seg max-w-full overflow-x-auto" th:aria-label="#{interviewPrep.tabs}">
+                <a class="seg-opt whitespace-nowrap max-sm:px-2.5" th:each="option : ${prepTabs}" th:aria-current="${option == prepTab} ? 'page'"
+                   th:href="${option.name() == 'QUESTIONS'} ? @{/prep/{id}(id=${prep.id})} : (${option.name() == 'STUDY'} ? @{/prep/{id}/study(id=${prep.id})} : @{/prep/{id}/quizzes(id=${prep.id})})">
+                    <i class="ph max-sm:hidden" th:classappend="${option.name() == 'QUESTIONS'} ? 'ph-chats-circle' : (${option.name() == 'STUDY'} ? 'ph-books' : 'ph-exam')"></i>
+                    <span th:text="#{|interviewPrep.tab.${option}|}">Questions</span>
+                    <span class="text-ink/50 tabular-nums max-sm:hidden"
+                          th:text="${option.name() == 'QUESTIONS'} ? |${prep.ready()}/${prep.questions.size()}| : (${option.name() == 'STUDY'} ? |${known}/${topics.size()}| : |${passed}/${quizzes.size()}|)"
+                          th:title="${option.name() == 'QUESTIONS'} ? #{interviewPrep.progress(${prep.ready()}, ${prep.questions.size()})} : (${option.name() == 'STUDY'} ? #{interviewPrep.study.progress(${known}, ${topics.size()})} : #{interviewPrep.quizzes.progress(${passed}, ${quizzes.size()})})">5/26</span>
+                </a>
+            </nav>
+            <div class="flex min-w-[180px] flex-1 items-center gap-2 text-xs text-ink/60" th:if="${all > 0}">
+                <div class="h-1.5 max-w-[240px] flex-1 overflow-hidden rounded-full bg-ink/8" role="progressbar" th:aria-valuenow="${percent}"
+                     aria-valuemin="0" aria-valuemax="100" th:aria-label="#{interviewPrep.readiness(${percent})}">
+                    <div class="h-full rounded-full bg-success" th:style="|width: ${percent}%|"></div>
+                </div>
+                <span class="tabular-nums" th:text="#{interviewPrep.readiness(${percent})}"
+                      th:title="#{interviewPrep.readiness.hint}">42% ready</span>
+            </div>
+        </div>
+        <th:block th:if="${tab == 'STUDY'}"><th:block th:replace="~{prep/study :: study-bar}"></th:block></th:block>
+        <th:block th:if="${tab == 'QUIZZES' and quiz == null}"><th:block th:replace="~{prep/quizzes :: quizzes-bar}"></th:block></th:block>
+    </div>
+
+    <th:block th:if="${tab == 'QUESTIONS'}"><th:block th:replace="~{prep/questions :: questions}"></th:block></th:block>
+    <th:block th:if="${tab == 'STUDY'}"><th:block th:replace="~{prep/study :: study}"></th:block></th:block>
+    <th:block th:if="${tab == 'QUIZZES'}"><th:block th:replace="~{prep/quizzes :: quizzes}"></th:block></th:block>
+</div>
+
+<!--/* What waits for the AI Assistant on the prep: its request while it's open (status, how to start it, taking it back),
+       and the asks it will do, each with what it's about (a question, a study topic, a quiz); once it's done while the
+       page was open (prepFinished), its summary and a link to what it wrote. Asks again every few seconds while the
+       request is open; idle, a line. Everything it sends comes back to the tab shown (tab). */-->
+<section id="prep-assistant" th:fragment="assistant" class="card flex flex-col gap-2 px-4"
+         aria-labelledby="prep-assistant-title"
+         th:with="request=${assistantRequest}, open=${request != null and request.status.isOpen()},
+                  q=${question != null} ? ${question.id}, v=${version != null} ? ${version.id}, tab=${prepTab.name()},
+                  idle=${prep.asks.isEmpty() and !open and prepFinished == null and (request == null or request.status.name() != 'FAILED')},
+                  here=${tab == 'QUESTIONS'} ? @{/prep/{id}(id=${prep.id}, q=${q})} : (${tab == 'STUDY'} ? @{/prep/{id}/study(id=${prep.id})} : @{/prep/{id}/quizzes(id=${prep.id})})"
+         th:classappend="${idle} ? 'py-2.5' : 'py-4'"
+         th:hx-get="${open} ? @{/prep/{id}/assistant(id=${prep.id}, tab=${tab}, q=${q}, v=${v}, was=${request.id})}"
+         th:hx-trigger="${open} ? 'every 5s'" hx-target="this" hx-swap="outerHTML">
+    <div class="flex flex-wrap items-center gap-2">
+        <h2 id="prep-assistant-title" class="flex items-center gap-1.5 font-semibold" th:classappend="${idle} ? 'text-[13px]' : 'flex-1'">
+            <i class="ph ph-sparkle text-accent"></i><span th:text="#{interviewPrep.assistant}">AI Assistant</span>
+        </h2>
+        <!--/* Nothing asked: what it can do, in a line */-->
+        <p class="min-w-0 flex-1 text-xs text-pretty text-ink/60" th:if="${idle}"
+           th:text="#{interviewPrep.assistant.hint}">Ask it for a draft, a review, more questions, notes to study or a quiz: it does all you asked at once.</p>
+        <button class="btn btn-primary" type="button" th:if="${!open and !prep.asks.isEmpty()}"
+                th:hx-post="@{/prep/{id}/request(id=${prep.id}, tab=${tab}, q=${q}, v=${v})}" hx-target="#prep-main" hx-swap="outerHTML">
+            <i class="ph ph-sparkle"></i><span th:text="#{interviewPrep.assistant.run(${prep.asks.size()})}">Ask the AI Assistant for these 2</span>
+        </button>
+    </div>
+
+    <!--/* Just done: what it did, and the page again to see it */-->
+    <div class="flex flex-wrap items-center gap-2 rounded-lg bg-success/10 px-3 py-2 text-[13px]" role="status"
+         th:if="${prepFinished != null and prepFinished.status.name() == 'DONE'}">
+        <i class="ph ph-check-circle text-success"></i>
+        <span class="flex-1 text-pretty" th:text="${prepFinished.summary} ?: #{interviewPrep.assistant.done}">Drafted 2 answers and reviewed 1.</span>
+        <a class="btn btn-secondary px-2 py-1 text-xs" th:href="${here}" th:text="#{interviewPrep.assistant.show}">Show what it wrote</a>
+    </div>
+    <p class="text-[13px] text-danger" role="alert"
+       th:if="${request != null and request.status.name() == 'FAILED' and (prepFinished != null or !prep.asks.isEmpty())}"
+       th:text="#{interviewPrep.assistant.failed(${request.summary} ?: '')}">The AI Assistant couldn’t do it: …</p>
+
+    <th:block th:if="${open}">
+        <th:block th:replace="~{applications/claude :: waiting(${request}, ${assistantPrompt},
+                  @{/prep/{id}/cancel(id=${prep.id}, tab=${tab}, q=${q}, v=${v})}, '#prep-main')}"></th:block>
+    </th:block>
+
+    <!--/* The asks, in order, by what they're about (askGroups): what that is, the note, and each ask on it, to take back
+           on its own; e.g. notes and a quiz on one topic, in a line */-->
+    <ul class="flex flex-col divide-y divide-line text-[13px]" th:unless="${prep.asks.isEmpty()}">
+        <li class="flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5" th:each="group : ${askGroups}"
+            th:with="ask=${group.first},
+                     about=${ask.questionId != null} ? ${prep.question(ask.questionId).orElse(null)},
+                     topic=${ask.topicId != null} ? ${topicsById.get(ask.topicId)},
+                     quiz=${ask.quizId != null} ? ${quizzesById.get(ask.quizId)}">
+            <div class="min-w-0 flex-1 basis-48">
+                <a class="line-clamp-1 hover:underline" th:if="${about}" th:href="@{/prep/{id}(id=${prep.id}, q=${about.id})}" th:text="${about.text}">Tell me about yourself.</a>
+                <a class="line-clamp-1 hover:underline" th:if="${quiz}" th:href="@{/prep/{id}/quizzes/{quiz}(id=${prep.id}, quiz=${quiz.id})}"
+                   th:text="#{interviewPrep.ask.mistakesOf(${quiz.title})}">Your mistakes in: Kafka basics</a>
+                <a class="line-clamp-1 hover:underline" th:if="${topic != null and quiz == null}" th:href="@{/prep/{id}/study(id=${prep.id})} + '#topic-' + ${topic.id}"
+                   th:text="${topic.title}">Consumer groups</a>
+                <span class="text-ink/60" th:unless="${about != null or topic != null or quiz != null}" th:text="#{interviewPrep.ask.forPrep}">For the whole prep</span>
+                <div class="text-xs text-ink/55 italic" th:if="${ask.note}" th:text="${ask.note}">About Kafka</div>
+            </div>
+            <span class="tag gap-0.5 pr-0.5" th:each="each : ${group.asks}">
+                <span th:text="#{|interviewPrep.ask.${each.kind}|}">Draft</span>
+                <button class="inline-flex size-4 items-center justify-center rounded-full text-ink/50 hover:bg-ink/10 hover:text-ink" type="button"
+                        th:hx-post="@{/prep/{id}/asks/{ask}/delete(id=${prep.id}, ask=${each.id}, tab=${tab}, q=${q}, v=${v})}" hx-target="#prep-main" hx-swap="outerHTML"
+                        th:title="#{interviewPrep.ask.takeBack}" th:aria-label="|#{interviewPrep.ask.takeBack}: #{|interviewPrep.ask.${each.kind}|}|">
+                    <i class="ph ph-x text-[10px]"></i>
+                </button>
+            </span>
+        </li>
+    </ul>
+</section>
+
+<!--/* What an answer's field shows once its text is saved (saved, the version), or why it wasn't (prepError); the next
+       save goes to the version saved, new or not. */-->
+<th:block th:fragment="saved">
+    <input type="hidden" id="answer-id" name="answerId" th:if="${saved}" th:value="${saved.id}" hx-swap-oob="true">
+    <span id="answer-saved" role="status" hx-swap-oob="true" th:classappend="${prepError} ? 'text-danger' : 'text-success'"
+          th:text="${prepError} ?: #{interviewPrep.saved}">Saved</span>
+</th:block>
+
+</body>
+</html>

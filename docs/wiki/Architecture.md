@@ -13,18 +13,19 @@ A modular monolith: one Spring Boot application split into Maven modules. The do
 | `identity` | Domain: local profiles (`users` table) | `common` |
 | `jobs` | Domain: jobs bookmarked or applied to, with each application's status and event timeline, the reminders set on their calendar and its feed's secret, their fit scores and interview briefs, their salaries compared, their offers' terms and negotiation briefs, and the statistics of how they went | `common` |
 | `search` | Domain: the Warden Queries (Boolean job-search queries) for Google, LinkedIn, Reddit and X, the description parser that fills in their filters, and the countries of the regions and places postings name; stateless | none |
-| `discover` | Domain: saved searches, the jobs found for them, and the requests the AI Assistant page makes of the assistant | `common`, `jobs`, `search` |
+| `discover` | Domain: saved searches, the jobs found for them, and the requests the AI Assistant page makes of the assistant | `common`, `jobs`, `prep`, `search` |
 | `market` | Domain: market salaries across countries, from the Stack Overflow survey, Adzuna and Eurostat | `common`, `jobs` |
 | `cv` | Domain: the profile's CV, as an uploaded file with its text and its preview, as fields to build one from, and rewritten by the assistant for each job; the GitHub repositories its projects come from; each job's cover letter and messages to the people hiring; and the story bank | `common` |
+| `prep` | Domain: interview preps, for an HR interview, a technical topic or a job: their questions, the profile's answers in versions with the assistant's beside them, its reviews, the topics to study and quizzes on them, scored, and what the profile asked of it | `common` |
 | `hiring` | Domain: who's hiring: recruiters, found by the assistant or saved as jobs' contacts, and their posts saying they're hiring | `common`, `jobs` |
 | `updates` | Domain: the version running, and the latest release on GitHub | `common` |
 | `database` | Domain: the PostgreSQL login the server connects with: its password, changed in Settings, given to the connection pool at once and, kept encrypted, at the next start; no table | `common` |
 | `apply` | Domain: auto-apply: the answers application forms ask for, and the jobs queued for the assistant to apply to | `common`, `jobs` |
 | `inbox` | Domain: recruiters' emails, read from the profile's mailbox over IMAP as often as it says, and offered as updates of its jobs, applied on their own or sorted by the assistant when it says so | `common`, `jobs`, `discover` |
 | `watchlist` | Domain: the companies a profile watches, by their job boards on Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Recruitee and Personio, read every few hours with no AI; the postings that match its saved searches become found jobs | `common`, `jobs`, `discover`, `search` |
-| `web` | Adapter: browser UI. Page controllers, templates, shared layout, Tailwind and HTMX; the CV's and the cover letters' PDFs and the calendar feed | `common`, `identity`, `jobs`, `search`, `discover`, `market`, `cv`, `hiring`, `apply`, `inbox`, `watchlist`, `updates`, `database` |
+| `web` | Adapter: browser UI. Page controllers, templates, shared layout, Tailwind and HTMX; the CV's and the cover letters' PDFs and the calendar feed | `common`, `identity`, `jobs`, `search`, `discover`, `market`, `cv`, `prep`, `hiring`, `apply`, `inbox`, `watchlist`, `updates`, `database` |
 | `capture` | Adapter: REST endpoint for the browser extension, and the versions it compares with its own | `common`, `identity`, `jobs`, `updates`, `apply`, `cv` |
-| `mcp` | Adapter: the MCP server the AI assistant (Claude Code or Codex) works through, at `/mcp` | `common`, `identity`, `jobs`, `search`, `discover`, `market`, `cv`, `hiring`, `apply`, `inbox`, `watchlist` |
+| `mcp` | Adapter: the MCP server the AI assistant (Claude Code or Codex) works through, at `/mcp` | `common`, `identity`, `jobs`, `search`, `discover`, `market`, `cv`, `prep`, `hiring`, `apply`, `inbox`, `watchlist` |
 | `app` | Runnable application and config; wires the modules together | all |
 | `extension/` | Chrome and Firefox extension (Manifest V3, plain JavaScript); not a Maven module | the `capture` API |
 

@@ -2,8 +2,8 @@
  * What the pages do in the browser beyond HTMX, one module per feature (app/): the theme and the folding sidebar,
  * dialogs and the side panel, the list's selection, forms, fields of chips, the Discover page's cards, the calendar,
  * reminders, the board's drag and drop, cards that fold, toasts, the jobs' count as the extension saves more, the
- * setup guide, what changed after an update, the Search Builder's queries shown or hidden, and a job's description
- * edited with its bold, italics and lists. Elements ask for it with
+ * setup guide, what changed after an update, the Search Builder's queries shown or hidden, a job's description
+ * edited with its bold, italics and lists, and how long an interview answer takes to say. Elements ask for it with
  * data- attributes, and listeners on the document handle them, so it works the same for the parts HTMX swaps in.
  *
  * A module listens for the events only it handles. A click, a change or an input that several features might claim
@@ -21,6 +21,7 @@ import { closeDialog, closeOnBackdrop, markDrawerRow, openDialog } from './app/d
 import { copy, share } from './app/sharing.js';
 import { expand, unclamp } from './app/cards.js';
 import { decideByClick } from './app/swipe.js';
+import { speakingTime } from './app/prep.js';
 import './app/calendar.js';
 import './app/reminders.js';
 import './app/pipeline.js';
@@ -37,7 +38,7 @@ const CLICKS = [openDialog, closeDialog, clearPrevious, fill, closeOnBackdrop, f
 
 const CHANGES = [limitFileSize, chooseTheme, selectAll, selectRow, showStatusFields, autoSubmit];
 
-const INPUTS = [countTyped, tagTyped, examplesTyped];
+const INPUTS = [countTyped, tagTyped, examplesTyped, speakingTime];
 
 document.addEventListener('click', (event) => {
 	if (event.target instanceof Element) {

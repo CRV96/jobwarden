@@ -10,7 +10,7 @@ Every AI feature is a request a page makes, which your own AI assistant then doe
 
 | | Claude Code | Codex CLI | The ChatGPT app |
 |---|---|---|---|
-| Finding jobs, checking postings, scores, company research and logos, tailored CVs, cover letters, messages, interview and negotiation briefs, stories, projects, sorting the inbox | ✓ | ✓ | ✗ |
+| Finding jobs, checking postings, scores, company research and logos, tailored CVs, cover letters, messages, interview and negotiation briefs, interview preps, stories, projects, sorting the inbox | ✓ | ✓ | ✗ |
 | Auto-apply (drives your own Chrome) | ✓ with Claude in Chrome | ✗ | ✗ |
 | The terminal loop that does every request on its own | ✓ `claude -p` | ✓ `codex exec` | ✗ |
 

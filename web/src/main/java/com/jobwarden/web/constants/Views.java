@@ -127,6 +127,19 @@ public final class Views {
 	public static final String SETTINGS = "settings/settings";
 	/** What each release changed, the newest first. */
 	public static final String UPDATES = "updates/updates";
+	/** The profile's interview preps, and starting one. */
+	public static final String PREP_LIST = "prep/list";
+	/**
+	 * One prep: its questions, the one picked with its answer's versions, what to study, its quizzes, and what waits for
+	 * the AI Assistant.
+	 */
+	public static final String PREP = "prep/prep";
+	/** The prep's tab shown, with what waits for the AI Assistant, which HTMX swaps as they change. */
+	public static final String PREP_MAIN_FRAGMENT = PREP + " :: prep-main";
+	/** What waits for the AI Assistant on the prep, which asks again every few seconds while it's on it. */
+	public static final String PREP_ASSISTANT_FRAGMENT = PREP + " :: assistant";
+	/** What an answer's field shows once its text is saved: whether it was, and the version it went to. */
+	public static final String PREP_SAVED_FRAGMENT = PREP + " :: saved";
 	/** The popup after an update: what the new releases changed, which app.js loads into the page. */
 	public static final String WHATS_NEW_FRAGMENT = UPDATES + " :: whats-new";
 }

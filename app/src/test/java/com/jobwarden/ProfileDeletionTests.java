@@ -24,6 +24,23 @@ import com.jobwarden.jobs.enums.PayFrequency;
 import com.jobwarden.jobs.service.ApplicationService;
 import com.jobwarden.jobs.service.CompanyResearchService;
 import com.jobwarden.jobs.service.OfferService;
+import com.jobwarden.prep.dto.NewFeedback;
+import com.jobwarden.prep.dto.NewPrep;
+import com.jobwarden.prep.dto.NewPrepAsk;
+import com.jobwarden.prep.dto.NewPrepQuestion;
+import com.jobwarden.prep.dto.NewQuiz;
+import com.jobwarden.prep.dto.Prep;
+import com.jobwarden.prep.dto.PrepAnswer;
+import com.jobwarden.prep.dto.Quiz;
+import com.jobwarden.prep.dto.QuizQuestion;
+import com.jobwarden.prep.dto.StudyTopic;
+import com.jobwarden.prep.enums.AskKind;
+import com.jobwarden.prep.enums.PrepKind;
+import com.jobwarden.prep.enums.QuestionCategory;
+import com.jobwarden.prep.enums.QuestionSource;
+import com.jobwarden.prep.enums.Verdict;
+import com.jobwarden.prep.service.PrepService;
+import com.jobwarden.prep.service.PrepStudyService;
 import com.jobwarden.search.SearchCriteria;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -69,6 +86,12 @@ class ProfileDeletionTests {
 	private StoryService stories;
 
 	@Autowired
+	private PrepService preps;
+
+	@Autowired
+	private PrepStudyService study;
+
+	@Autowired
 	private JdbcClient jdbc;
 
 	@BeforeEach
@@ -99,7 +122,11 @@ class ProfileDeletionTests {
 		assertThatExceptionOfType(UserNotFoundException.class).isThrownBy(() -> this.users.delete(robert.id()));
 	}
 
-	/** A job at Offer with its terms and its company's research, a saved search, requests for the assistant, a story. */
+	/**
+	 * A job at Offer with its terms and its company's research, a saved search, requests for the assistant, a story, and
+	 * the job's interview prep: a question answered, reviewed, and something asked of the assistant; a study topic, and a
+	 * quiz on it, taken.
+	 */
 	private void fill(User user) {
 		long job = this.applications.create(NewApplication.builder()
 			.userId(user.id())
@@ -123,6 +150,28 @@ class ProfileDeletionTests {
 			.ratings(List.of("Glassdoor 3.9/5 (210 reviews)"))
 			.build());
 		this.stories.save(user.id(), Story.builder().title("Moved the payments to Kafka").skills(List.of("Kafka")).build());
+		Prep prep = this.preps.create(user.id(), NewPrep.builder()
+			.title("Acme: Java Developer")
+			.kind(PrepKind.JOB)
+			.applicationId(job)
+			.questions(List.of(NewPrepQuestion.builder()
+				.category(QuestionCategory.HR)
+				.text("Tell me about yourself.")
+				.source(QuestionSource.CLASSIC)
+				.build()))
+			.build());
+		long question = prep.questions().getFirst().id();
+		PrepAnswer answer = this.preps.saveAnswer(user.id(), question, 0, "I build payment systems.");
+		this.preps.saveFeedback(user.id(), question, NewFeedback.builder().answerId(answer.id()).verdict(Verdict.GOOD).build());
+		this.preps.ask(user.id(), prep.id(), NewPrepAsk.builder().kind(AskKind.DRAFT).questionId(question).build());
+		this.discovery.createPrepRequest(user.id(), prep.id());
+		StudyTopic topic = this.study.addTopics(user.id(), prep.id(), List.of("Kafka consumer groups")).getFirst();
+		Quiz quiz = this.study.addQuiz(user.id(), prep.id(), NewQuiz.builder()
+			.topicId(topic.id())
+			.title("Kafka basics")
+			.questions(List.of(new QuizQuestion("What does a partition keep?", List.of("Its order", "Nothing"), List.of(0), null)))
+			.build());
+		this.study.answer(user.id(), this.study.start(user.id(), quiz.id()).id(), 0, List.of(0));
 	}
 
 	private List<Long> jobs(long userId) {

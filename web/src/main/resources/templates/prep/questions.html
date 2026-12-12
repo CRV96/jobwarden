@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<!--/* The Questions tab of an interview prep (PrepController), in prep-main: the questions by category, the one picked
+       (question) with the version of its answer shown (version), where it is in the list (prepPosition, from 1) and the
+       one before and after it (prepPrevious, prepNext), its answer's versions, the AI Assistant's review, and what to ask
+       it. q and v are their ids. */-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <!--/* Only fragments are taken from this file: the title is never shown */-->
+    <title>Interview prep · JobWarden</title>
+</head>
+<body>
+<th:block th:fragment="questions">
+    <div class="grid gap-5 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
+        <!--/* The questions, by category; the one picked marked */-->
+        <section class="card flex min-w-0 flex-col gap-3 self-start p-4" aria-labelledby="prep-questions-title">
+            <h2 id="prep-questions-title" class="flex items-center gap-1.5 font-semibold">
+                <i class="ph ph-list-checks text-accent"></i><span class="flex-1" th:text="#{interviewPrep.questions}">Questions</span>
+                <span class="text-xs font-normal text-ink/55 tabular-nums" th:text="${prep.questions.size()}">26</span>
+            </h2>
+            <p class="text-xs text-ink/55" th:if="${prep.questions.isEmpty()}" th:text="#{interviewPrep.questions.none}">No questions yet: add one, or ask the AI Assistant for some.</p>
+            <div class="flex flex-col gap-1" th:each="group : ${questionGroups}">
+                <h3 class="text-xs font-medium text-ink/55" th:text="#{|interviewPrep.category.${group.key}|}">HR</h3>
+                <ul class="flex flex-col">
+                    <li th:each="item : ${group.value}">
+                        <a class="flex items-start gap-2 rounded-md px-2 py-1.5 text-[13px] hover:bg-ink/4 aria-[current=true]:bg-accent/10"
+                           th:href="@{/prep/{id}(id=${prep.id}, q=${item.id})}"
+                           th:hx-get="@{/prep/{id}/questions/{q}(id=${prep.id}, q=${item.id})}" hx-target="#prep-main" hx-swap="outerHTML"
+                           th:hx-push-url="@{/prep/{id}(id=${prep.id}, q=${item.id})}" th:aria-current="${item.id == q} ? 'true'">
+                            <i class="ph mt-0.5" th:title="#{|interviewPrep.status.${item.status}|}"
+                               th:classappend="${item.status.name() == 'READY'} ? 'ph-check-circle text-success' : (${item.status.name() == 'DRAFTED'} ? 'ph-circle-half text-accent' : 'ph-circle text-ink/35')"></i>
+                            <span class="line-clamp-2 flex-1 text-pretty" th:text="${item.text}">Tell me about yourself.</span>
+                            <i class="ph ph-sparkle mt-0.5 text-accent" th:if="${prep.isAsked(item.id)}"
+                               th:title="#{interviewPrep.asked}"></i>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+
+            <!--/* Adding one's own question */-->
+            <details class="rounded-lg border border-line px-3 py-2">
+                <summary class="cursor-pointer text-[13px] font-medium select-none" th:text="#{interviewPrep.addQuestion}">Add a question</summary>
+                <form class="mt-2 flex flex-col gap-2" th:hx-post="@{/prep/{id}/questions(id=${prep.id})}" hx-target="#prep-main" hx-swap="outerHTML">
+                    <select class="input" name="category" th:aria-label="#{interviewPrep.category}">
+                        <option th:each="category : ${categories}" th:value="${category}" th:text="#{|interviewPrep.category.${category}|}">HR</option>
+                    </select>
+                    <textarea class="input" name="text" rows="2" maxlength="500" required th:placeholder="#{interviewPrep.addQuestion.placeholder}"
+                              th:aria-label="#{interviewPrep.addQuestion}"></textarea>
+                    <button class="btn btn-secondary self-start" type="submit"><i class="ph ph-plus"></i><span th:text="#{interviewPrep.addQuestion.add}">Add</span></button>
+                </form>
+            </details>
+            <!--/* More from the AI Assistant: the note says which */-->
+            <form class="flex flex-col gap-2 rounded-lg border border-line px-3 py-2" th:hx-post="@{/prep/{id}/ask(id=${prep.id}, v=${v})}"
+                  hx-target="#prep-main" hx-swap="outerHTML">
+                <input type="hidden" name="kind" value="QUESTIONS">
+                <input type="hidden" name="questionId" th:value="${q}">
+                <label class="flex flex-col gap-1">
+                    <span class="text-[13px] font-medium" th:text="#{interviewPrep.askQuestions}">More questions from the AI Assistant</span>
+                    <input class="input" type="text" name="note" maxlength="500" th:placeholder="#{interviewPrep.askQuestions.placeholder}">
+                </label>
+                <button class="btn btn-ghost self-start" type="submit"><i class="ph ph-sparkle"></i><span th:text="#{interviewPrep.askQuestions.ask}">Ask for them</span></button>
+            </form>
+        </section>
+
+        <!--/* The question picked */-->
+        <section class="card flex min-w-0 flex-col gap-4 p-4" th:if="${question}" aria-labelledby="prep-question-title"
+                 th:with="versions=${question.answers}, mine=${version == null or version.isMine()},
+                          written=${versions.?[!text.isBlank()].size()}, feedback=${question.feedback},
+                          category=${question.category.name()},
+                          aim=${category == 'BEHAVIORAL' or category == 'TECHNICAL'} ? 120 : (${category == 'HR'} ? 90 : (${category == 'COMPANY'} ? 60 : null))">
+            <div class="flex flex-col gap-1.5">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="tag" th:text="#{|interviewPrep.category.${question.category}|}">HR</span>
+                    <span class="tag" th:unless="${question.source.name() == 'CLASSIC'}" th:text="#{|interviewPrep.source.${question.source}|}">AI</span>
+                    <a class="link text-xs" th:if="${question.sourceUrl}" th:href="${question.sourceUrl}" target="_blank" rel="noopener noreferrer"
+                       th:text="#{interviewPrep.source.read}">Where it was read</a>
+                    <span class="flex-1"></span>
+                    <!--/* The one before and after it, in the list's order */-->
+                    <span class="text-xs text-ink/55 tabular-nums" th:text="#{interviewPrep.position(${prepPosition}, ${prep.questions.size()})}">3 of 26</span>
+                    <a class="btn btn-ghost px-1.5 py-1 text-xs" th:if="${prepPrevious}" th:href="@{/prep/{id}(id=${prep.id}, q=${prepPrevious.id})}"
+                       th:hx-get="@{/prep/{id}/questions/{q}(id=${prep.id}, q=${prepPrevious.id})}" hx-target="#prep-main" hx-swap="outerHTML"
+                       th:hx-push-url="@{/prep/{id}(id=${prep.id}, q=${prepPrevious.id})}"
+                       th:title="#{interviewPrep.previous}" th:aria-label="#{interviewPrep.previous}"><i class="ph ph-caret-left"></i></a>
+                    <a class="btn btn-ghost px-1.5 py-1 text-xs" th:if="${prepNext}" th:href="@{/prep/{id}(id=${prep.id}, q=${prepNext.id})}"
+                       th:hx-get="@{/prep/{id}/questions/{q}(id=${prep.id}, q=${prepNext.id})}" hx-target="#prep-main" hx-swap="outerHTML"
+                       th:hx-push-url="@{/prep/{id}(id=${prep.id}, q=${prepNext.id})}"
+                       th:title="#{interviewPrep.next}" th:aria-label="#{interviewPrep.next}"><i class="ph ph-caret-right"></i></a>
+                    <button class="btn btn-ghost px-1.5 py-1 text-xs" type="button" th:hx-post="@{/prep/{id}/questions/{q}/delete(id=${prep.id}, q=${q})}"
+                            th:hx-confirm="#{interviewPrep.deleteQuestionConfirm}" hx-target="#prep-main" hx-swap="outerHTML">
+                        <i class="ph ph-trash"></i><span th:text="#{action.delete}">Delete</span>
+                    </button>
+                </div>
+                <h2 id="prep-question-title" class="text-lg font-semibold text-pretty" th:text="${question.text}">Tell me about yourself.</h2>
+                <p class="text-[13px] text-pretty text-ink/65" th:if="${question.lookingFor}">
+                    <span class="font-medium text-ink/80" th:text="#{interviewPrep.lookingFor}">What they want to hear:</span>
+                    <span th:text="${question.lookingFor}">Who you are at work, in two minutes, and why this job is your next step.</span>
+                </p>
+                <ul class="ml-4 list-disc text-[13px] text-ink/75" th:unless="${question.keyPoints.isEmpty()}" th:aria-label="#{interviewPrep.keyPoints}">
+                    <li th:each="point : ${question.keyPoints}" th:text="${point}">The difference between a HashMap and a TreeMap.</li>
+                </ul>
+            </div>
+
+            <!--/* How far along it is, as the profile says */-->
+            <div class="seg self-start" role="radiogroup" th:aria-label="#{interviewPrep.status}">
+                <label class="seg-opt" th:each="status : ${statuses}">
+                    <input type="radio" name="status" th:value="${status}" th:checked="${status == question.status}"
+                           th:hx-post="@{/prep/{id}/questions/{q}/status(id=${prep.id}, q=${q}, v=${v})}" hx-trigger="change"
+                           hx-target="#prep-main" hx-swap="outerHTML">
+                    <span th:text="#{|interviewPrep.status.${status}|}">Ready</span>
+                </label>
+            </div>
+
+            <!--/* The stories the answer tells, from the story bank */-->
+            <div class="flex flex-wrap items-center gap-1.5 text-xs" th:unless="${question.storyIds.isEmpty() or prepStories.isEmpty()}">
+                <span class="text-ink/60" th:text="#{interviewPrep.stories}">Stories it tells:</span>
+                <a class="tag hover:underline" th:each="storyId : ${question.storyIds}" th:if="${prepStories.containsKey(storyId)}"
+                   th:href="@{/cv}" th:text="${prepStories.get(storyId)}">Cutting checkout latency in half</a>
+            </div>
+
+            <!--/* The answer's versions: the profile's own (a person), the AI Assistant's (a sparkle) */-->
+            <div class="flex flex-col gap-2">
+                <div class="flex flex-wrap items-center gap-1.5" role="tablist" th:aria-label="#{interviewPrep.versions}">
+                    <span class="text-xs font-medium text-ink/60" th:text="#{interviewPrep.answer}">Your answer</span>
+                    <a class="chip chip-small" role="tab" th:each="answer, at : ${versions}" th:aria-selected="${version != null and answer.id == v}"
+                       th:aria-current="${version != null and answer.id == v} ? 'true'"
+                       th:href="@{/prep/{id}(id=${prep.id}, q=${q}, v=${answer.id})}"
+                       th:hx-get="@{/prep/{id}/questions/{q}(id=${prep.id}, q=${q}, v=${answer.id})}" hx-target="#prep-main" hx-swap="outerHTML">
+                        <i class="ph" th:classappend="${answer.isMine()} ? 'ph-user' : 'ph-sparkle'"
+                           th:title="${answer.isMine()} ? #{interviewPrep.version.yours} : #{interviewPrep.version.ai}"
+                           th:aria-label="${answer.isMine()} ? #{interviewPrep.version.yours} : #{interviewPrep.version.ai}"></i>
+                        <span th:text="#{interviewPrep.version(${at.count})}">Version 1</span>
+                        <span class="text-ink/55" th:if="${answer.label}" th:text="|· ${answer.label}|">· Shorter</span>
+                    </a>
+                    <button class="btn btn-ghost px-1.5 py-1 text-xs" type="button" th:if="${question.hasRoomForVersion() and !versions.isEmpty()}"
+                            th:hx-post="@{/prep/{id}/questions/{q}/answers/new(id=${prep.id}, q=${q})}" hx-target="#prep-main" hx-swap="outerHTML">
+                        <i class="ph ph-plus"></i><span th:text="#{interviewPrep.version.new}">Another version</span>
+                    </button>
+                </div>
+
+                <!--/* The profile's own: saved as it's typed. A new answer is saved as a version the first time. */-->
+                <th:block th:if="${mine}">
+                    <input type="hidden" id="answer-id" name="answerId" th:value="${version != null} ? ${version.id} : 0">
+                    <textarea id="answer-text" class="input min-h-[180px] leading-6" name="text" rows="8" maxlength="6000"
+                              th:placeholder="#{interviewPrep.answer.placeholder}" th:aria-label="#{interviewPrep.answer}"
+                              th:hx-post="@{/prep/{id}/questions/{q}/answers(id=${prep.id}, q=${q})}" hx-trigger="input changed delay:1s, blur changed"
+                              hx-include="#answer-id" hx-swap="none" data-speaking="answer-speaking"
+                              th:text="${version != null} ? ${version.text}"></textarea>
+                </th:block>
+                <!--/* The AI Assistant's: as it wrote it; the profile changes a copy of its own */-->
+                <th:block th:unless="${mine}">
+                    <textarea id="answer-text" class="input min-h-[180px] bg-ink/3 leading-6" rows="8" readonly
+                              th:aria-label="#{interviewPrep.answer.ai}" data-speaking="answer-speaking" th:text="${version.text}"></textarea>
+                </th:block>
+                <div class="flex flex-wrap items-center gap-2 text-xs text-ink/55">
+                    <!--/* How long it takes to say (prep.js); past what to aim for in its category, orange */-->
+                    <span id="answer-speaking" class="tabular-nums data-over:text-[var(--jw-orange)]" th:data-label="#{interviewPrep.speaking}"
+                          th:data-aim="${aim}" th:data-aim-label="${aim != null} ? #{interviewPrep.speaking.aim}" aria-live="off">0 words · about 0:00 spoken</span>
+                    <span id="answer-saved" role="status" th:if="${mine}"></span>
+                    <span class="flex-1"></span>
+                    <button class="btn btn-secondary px-2 py-1 text-xs" type="button" th:unless="${mine}"
+                            th:hx-post="@{/prep/{id}/questions/{q}/answers/{a}/copy(id=${prep.id}, q=${q}, a=${v})}" hx-target="#prep-main" hx-swap="outerHTML">
+                        <i class="ph ph-copy"></i><span th:text="#{interviewPrep.version.makeMine}">Make it mine</span>
+                    </button>
+                    <button class="btn btn-ghost px-1.5 py-1 text-xs" type="button" th:if="${version}"
+                            th:hx-post="@{/prep/{id}/questions/{q}/answers/{a}/delete(id=${prep.id}, q=${q}, a=${v})}"
+                            th:hx-confirm="#{interviewPrep.version.deleteConfirm}" hx-target="#prep-main" hx-swap="outerHTML">
+                        <i class="ph ph-trash"></i><span th:text="#{interviewPrep.version.delete}">Delete this version</span>
+                    </button>
+                </div>
+            </div>
+
+            <!--/* What's asked of the AI Assistant about it, waiting; and what to ask */-->
+            <div class="flex flex-col gap-2 rounded-lg border border-accent/30 bg-accent/4 p-3">
+                <div class="flex items-center gap-1.5 text-[13px] font-medium">
+                    <i class="ph ph-sparkle text-accent"></i><span th:text="#{interviewPrep.ai}">The AI Assistant</span>
+                </div>
+                <ul class="flex flex-wrap gap-1.5" th:unless="${questionAsks.isEmpty()}">
+                    <li class="tag st-interviewing" th:each="ask : ${questionAsks}">
+                        <span th:text="#{|interviewPrep.ask.${ask.kind}|}">Draft asked</span>
+                        <button class="ml-1" type="button" th:hx-post="@{/prep/{id}/asks/{ask}/delete(id=${prep.id}, ask=${ask.id}, q=${q}, v=${v})}"
+                                hx-target="#prep-main" hx-swap="outerHTML" th:title="#{interviewPrep.ask.takeBack}" th:aria-label="#{interviewPrep.ask.takeBack}">
+                            <i class="ph ph-x"></i>
+                        </button>
+                    </li>
+                </ul>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <form th:hx-post="@{/prep/{id}/ask(id=${prep.id}, v=${v})}" hx-target="#prep-main" hx-swap="outerHTML"
+                          th:unless="${questionAsks.?[kind.name() == 'DRAFT'].size() > 0}">
+                        <input type="hidden" name="kind" value="DRAFT">
+                        <input type="hidden" name="questionId" th:value="${q}">
+                        <button class="btn btn-secondary px-2 py-1 text-xs" type="submit">
+                            <i class="ph ph-magic-wand"></i><span th:text="${versions.isEmpty()} ? #{interviewPrep.askDraft} : #{interviewPrep.askDraft.another}">Draft it from my CV</span>
+                        </button>
+                    </form>
+                    <form th:if="${written >= 2}" th:hx-post="@{/prep/{id}/ask(id=${prep.id}, v=${v})}" hx-target="#prep-main" hx-swap="outerHTML">
+                        <input type="hidden" name="kind" value="COMPARE">
+                        <input type="hidden" name="questionId" th:value="${q}">
+                        <button class="btn btn-ghost px-2 py-1 text-xs" type="submit">
+                            <i class="ph ph-scales"></i><span th:text="#{interviewPrep.askCompare}">Which version should I use?</span>
+                        </button>
+                    </form>
+                </div>
+                <!--/* A review of the version shown: the profile's own sends what's typed, saved first */-->
+                <form class="flex flex-wrap items-center gap-1.5" th:hx-post="@{/prep/{id}/ask(id=${prep.id})}" hx-target="#prep-main" hx-swap="outerHTML"
+                      th:hx-include="${mine} ? '#answer-text, #answer-id'">
+                    <input type="hidden" name="kind" value="REVIEW">
+                    <input type="hidden" name="questionId" th:value="${q}">
+                    <input type="hidden" name="answerId" th:value="${v}" th:unless="${mine}">
+                    <input class="input min-w-[200px] flex-1 py-1 text-[13px]" type="text" name="note" maxlength="500"
+                           th:placeholder="#{interviewPrep.askReview.placeholder}" th:aria-label="#{interviewPrep.askReview.note}">
+                    <button class="btn btn-secondary px-2 py-1 text-xs" type="submit">
+                        <i class="ph ph-chat-centered-text"></i><span th:text="#{interviewPrep.askReview}">Review this version</span>
+                    </button>
+                </form>
+                <!--/* Or a conversation: the profile's assistant reads the question and saves what they agree on */-->
+                <div class="flex flex-wrap items-center gap-1.5 border-t border-accent/20 pt-2" th:if="${prepDiscuss}">
+                    <span class="text-xs text-ink/60" th:text="#{interviewPrep.discuss}">Or talk it through:</span>
+                    <a class="btn btn-ghost px-2 py-1 text-xs" th:each="app : ${prepDiscuss.apps}" th:href="${app.href}"
+                       th:title="${app.ready} ? #{interviewPrep.discuss.hint} : #{|${app.otherProfile ? 'ai.open.other' : 'ai.open.unconnected'}.title|(${app.assistant.product()})}">
+                        <i class="ph" th:classappend="${app.ready} ? 'ph-arrow-square-out' : 'ph-plugs'"></i>
+                        <span th:text="#{ai.open(${app.app})}">Open in Claude</span>
+                    </a>
+                </div>
+            </div>
+
+            <!--/* The AI Assistant's latest review */-->
+            <section class="flex flex-col gap-2 rounded-lg border border-line p-3" th:if="${feedback}" aria-labelledby="prep-review-title"
+                     th:with="reviewed=${feedback.answerId != null} ? ${question.answer(feedback.answerId).orElse(null)},
+                              best=${feedback.bestAnswerId != null} ? ${question.answer(feedback.bestAnswerId).orElse(null)}">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <h3 id="prep-review-title" class="flex flex-1 items-center gap-1.5 text-[13px] font-semibold">
+                        <i class="ph ph-chat-centered-text text-accent"></i><span th:text="#{interviewPrep.review}">The AI Assistant’s review</span>
+                    </h3>
+                    <span class="tag" th:if="${feedback.verdict}"
+                          th:classappend="${feedback.verdict.name() == 'STRONG'} ? 'st-offer' : (${feedback.verdict.name() == 'GOOD'} ? 'st-applied' : 'st-interviewing')"
+                          th:text="#{|interviewPrep.verdict.${feedback.verdict}|}">Good</span>
+                    <span class="text-xs text-ink/55" th:if="${reviewed}"
+                          th:text="#{interviewPrep.review.of(${versions.indexOf(reviewed) + 1})}">Of version 2</span>
+                    <span class="tag st-interviewing" th:if="${reviewed != null and feedback.isOlderThan(reviewed)}"
+                          th:text="#{interviewPrep.review.older}">You changed it since</span>
+                </div>
+                <p class="text-xs text-ink/60 italic" th:if="${feedback.asked}" th:text="#{interviewPrep.review.asked(${feedback.asked})}">You asked: Is it too long?</p>
+                <p class="text-[13px] whitespace-pre-line text-pretty text-ink/85" th:if="${feedback.reply}" th:text="${feedback.reply}">A little: cut the second paragraph.</p>
+                <p class="text-[13px] text-pretty" th:if="${best}">
+                    <span class="font-medium" th:text="#{interviewPrep.review.best(${versions.indexOf(best) + 1})}">Use version 2:</span>
+                    <span class="text-ink/80" th:text="${feedback.bestWhy}">It ends on what you’d bring them.</span>
+                </p>
+                <div class="grid gap-3 md:grid-cols-3">
+                    <div class="flex flex-col gap-1" th:unless="${feedback.works.isEmpty()}">
+                        <h4 class="text-xs font-medium text-success" th:text="#{interviewPrep.review.works}">What works</h4>
+                        <ul class="flex flex-col gap-1 text-[13px] text-ink/80">
+                            <li class="flex gap-1.5" th:each="point : ${feedback.works}"><i class="ph ph-check mt-1 text-success"></i><span th:text="${point}">Concrete numbers.</span></li>
+                        </ul>
+                    </div>
+                    <div class="flex flex-col gap-1" th:unless="${feedback.fixes.isEmpty()}">
+                        <h4 class="text-xs font-medium text-accent" th:text="#{interviewPrep.review.fixes}">What to fix</h4>
+                        <ul class="flex flex-col gap-1 text-[13px] text-ink/80">
+                            <li class="flex gap-1.5" th:each="point : ${feedback.fixes}"><i class="ph ph-arrow-right mt-1 text-accent"></i><span th:text="${point}">Start with the role.</span></li>
+                        </ul>
+                    </div>
+                    <div class="flex flex-col gap-1" th:unless="${feedback.risks.isEmpty()}">
+                        <h4 class="text-xs font-medium text-danger" th:text="#{interviewPrep.review.risks}">Risks</h4>
+                        <ul class="flex flex-col gap-1 text-[13px] text-ink/80">
+                            <li class="flex gap-1.5" th:each="point : ${feedback.risks}"><i class="ph ph-warning mt-1 text-danger"></i><span th:text="${point}">Blaming the old manager.</span></li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="flex flex-col gap-1.5" th:if="${feedback.tighter}">
+                    <h4 class="text-xs font-medium text-ink/60" th:text="#{interviewPrep.review.tighter}">A tighter version</h4>
+                    <p class="rounded-lg border border-line bg-ink/3 p-2.5 text-[13px] whitespace-pre-line text-pretty text-ink/85" th:text="${feedback.tighter}">I build payment systems…</p>
+                    <button class="btn btn-secondary self-start px-2 py-1 text-xs" type="button"
+                            th:if="${question.hasRoomForVersion()}"
+                            th:hx-post="@{/prep/{id}/questions/{q}/tighter(id=${prep.id}, q=${q})}" hx-target="#prep-main" hx-swap="outerHTML">
+                        <i class="ph ph-copy"></i><span th:text="#{interviewPrep.review.useTighter}">Use it as a version of mine</span>
+                    </button>
+                </div>
+            </section>
+        </section>
+
+        <section class="card flex items-start gap-3 self-start p-4" th:unless="${question}">
+            <i class="ph ph-chats-circle text-[22px] text-accent"></i>
+            <p class="text-[13px] text-pretty text-ink/65" th:text="#{interviewPrep.noQuestion}">Add a question, or ask the AI Assistant for some: they show here to answer.</p>
+        </section>
+    </div>
+</th:block>
+
+</body>
+</html>

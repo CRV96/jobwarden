@@ -105,6 +105,18 @@ public interface DiscoveryService {
 	Optional<AiRequest> findLatestRequest(long userId, AiRequestKind kind, long applicationId);
 
 	/**
+	 * Asks Claude to do what the profile asked for on one interview prep, which waits there.
+	 *
+	 * @throws com.jobwarden.prep.exception.PrepNotFoundException if the profile has no such prep
+	 */
+	AiRequest createPrepRequest(long userId, long prepId);
+
+	/**
+	 * @return the latest request about the interview prep, finished or not
+	 */
+	Optional<AiRequest> findLatestPrepRequest(long userId, long prepId);
+
+	/**
 	 * @return the latest request of that kind, finished or not, e.g. the inbox's sorting for the Inbox page
 	 */
 	Optional<AiRequest> findLatestRequest(long userId, AiRequestKind kind);

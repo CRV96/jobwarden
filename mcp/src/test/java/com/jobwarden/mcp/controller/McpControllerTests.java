@@ -97,6 +97,30 @@ import com.jobwarden.market.enums.MarketSource;
 import com.jobwarden.market.service.MarketSalaryService;
 import com.jobwarden.mcp.dto.PostingCheck;
 import com.jobwarden.mcp.enums.Verdict;
+import com.jobwarden.prep.dto.NewFeedback;
+import com.jobwarden.prep.dto.NewQuiz;
+import com.jobwarden.prep.dto.NewStudyTopic;
+import com.jobwarden.prep.dto.Prep;
+import com.jobwarden.prep.dto.PrepAnswer;
+import com.jobwarden.prep.dto.PrepAsk;
+import com.jobwarden.prep.dto.PrepFeedback;
+import com.jobwarden.prep.dto.PrepQuestion;
+import com.jobwarden.prep.dto.Quiz;
+import com.jobwarden.prep.dto.QuizAttempt;
+import com.jobwarden.prep.dto.QuizQuestion;
+import com.jobwarden.prep.dto.StudyResource;
+import com.jobwarden.prep.dto.StudyTopic;
+import com.jobwarden.prep.enums.AnswerAuthor;
+import com.jobwarden.prep.enums.AskKind;
+import com.jobwarden.prep.enums.PrepKind;
+import com.jobwarden.prep.enums.QuestionCategory;
+import com.jobwarden.prep.enums.QuestionSource;
+import com.jobwarden.prep.enums.QuestionStatus;
+import com.jobwarden.prep.enums.ResourceKind;
+import com.jobwarden.prep.enums.TopicPriority;
+import com.jobwarden.prep.enums.TopicStatus;
+import com.jobwarden.prep.service.PrepService;
+import com.jobwarden.prep.service.PrepStudyService;
 import com.jobwarden.search.SearchCriteria;
 import com.jobwarden.watchlist.dto.WatchResult;
 import com.jobwarden.watchlist.dto.WatchedCompany;
@@ -135,7 +159,7 @@ import static org.mockito.Mockito.never;
 @WebMvcTest(McpController.class)
 @Import({ JobTools.class, DiscoverTools.class, CvTools.class, RequestTools.class, HiringTools.class, ApplyTools.class,
 		PrepTools.class, ResearchTools.class, FitTools.class, InboxTools.class, ProjectTools.class, WatchlistTools.class, OfferTools.class,
-		LetterTools.class, StoryTools.class, Profiles.class })
+		LetterTools.class, StoryTools.class, InterviewPrepTools.class, Profiles.class })
 class McpControllerTests {
 
 	private static final User ROBERT = new User(1, "Robert", Instant.parse("2026-09-28T10:00:00Z"));
@@ -199,6 +223,12 @@ class McpControllerTests {
 	@MockitoBean
 	private StoryService stories;
 
+	@MockitoBean
+	private PrepService preps;
+
+	@MockitoBean
+	private PrepStudyService study;
+
 	@BeforeEach
 	void oneProfile() {
 		given(this.users.findAll()).willReturn(List.of(ROBERT));
@@ -242,7 +272,8 @@ class McpControllerTests {
 						"update_follow_up", "get_cv", "save_tailored_cv", "list_requests", "get_request", "finish_request", "list_saved_searches", "save_search", "add_found_jobs", "list_found_jobs", "list_recruiters", "add_recruiters", "list_hiring_posts", "add_hiring_posts",
 						"get_application_answers", "list_apply_queue", "start_apply", "report_apply_result", "watch_company",
 						"list_offers", "get_market_salaries", "save_negotiation_brief", "get_cover_letter", "save_cover_letter",
-						"save_outreach_draft", "list_stories", "save_stories");
+						"save_outreach_draft", "list_stories", "save_stories", "get_prep", "save_prep_questions", "save_prep_answer",
+						"save_prep_feedback", "save_study_topics", "save_prep_quiz");
 			assertThat(body).extractingPath("$.result.tools[?(@.name == 'update_job_status')].inputSchema.required[*]")
 				.asArray()
 				.containsExactly("job_id", "status");
@@ -510,6 +541,244 @@ class McpControllerTests {
 						"finish_request with request_id 31")
 				.doesNotContain("get_job", "get_cv", "list_stories", "Claude");
 		});
+	}
+
+	@Test
+	void handsOutARequestForAnInterviewPrepWithWhatItsAskedAbout() {
+		given(this.discovery.startRequest(1, 34)).willReturn(AiRequest.builder()
+			.id(34)
+			.kind(AiRequestKind.PREP)
+			.prepId(9L)
+			.requirements(AiRequirements.NONE)
+			.status(AiRequestStatus.WAITING)
+			.createdAt(Instant.now())
+			.build());
+		given(this.preps.find(1, 9)).willReturn(prep(List.of(
+				new PrepAsk(1, AskKind.QUESTIONS, null, null, null, null, "About Kafka", Instant.now()),
+				new PrepAsk(2, AskKind.REVIEW, 5L, 41L, null, null, "Is it too long?", Instant.now()))));
+		given(this.stories.findAll(1)).willReturn(List.of(Story.builder().id(3).title("The Kafka migration").build()));
+
+		assertThat(callTool("get_request", "{\"request_id\": 34}")).bodyJson().satisfies(body -> {
+			assertThat(result(body)).extractingPath("$.prep.prep.title").isEqualTo("HR round");
+			assertThat(result(body)).extractingPath("$.prep.has[0]").isEqualTo("Tell me about yourself.");
+			assertThat(result(body)).extractingPath("$.prep.asks[1].kind").isEqualTo("REVIEW");
+			assertThat(result(body)).extractingPath("$.prep.asks[1].note").isEqualTo("Is it too long?");
+			assertThat(result(body)).extractingPath("$.prep.questions[0].answers[0].text").isEqualTo("I build payment systems.");
+			assertThat(result(body)).extractingPath("$.prep.asks_left").isEqualTo(0);
+			// A review is about an answer, which the story bank helps with
+			assertThat(result(body)).extractingPath("$.stories[0].title").isEqualTo("The Kafka migration");
+			assertThat(result(body)).extractingPath("$.instructions").asString()
+				.contains("save_prep_questions", "save_prep_feedback", "finish_request with request_id 34")
+				// Only the steps for what it asked
+				.doesNotContain("- STUDY", "- QUIZ", "save_study_topics");
+		});
+	}
+
+	@Test
+	void handsOutARequestForNotesAndAQuizWithTheTopicsAndTheMistakesToGoOver() {
+		given(this.discovery.startRequest(1, 35)).willReturn(AiRequest.builder()
+			.id(35)
+			.kind(AiRequestKind.PREP)
+			.prepId(9L)
+			.requirements(AiRequirements.NONE)
+			.status(AiRequestStatus.WAITING)
+			.createdAt(Instant.now())
+			.build());
+		given(this.preps.find(1, 9)).willReturn(prep(List.of(
+				new PrepAsk(1, AskKind.STUDY, null, null, 4L, null, "With examples", Instant.now()),
+				new PrepAsk(2, AskKind.QUIZ, null, null, 4L, 12L, null, Instant.now()))));
+		given(this.study.findTopics(1, 9)).willReturn(List.of(topic(4, "Consumer groups", "Each partition goes to one consumer."),
+				topic(5, "Exactly-once", "Idempotent producers and transactions.")));
+		given(this.study.findQuiz(1, 12)).willReturn(Quiz.builder()
+			.id(12)
+			.topicId(4L)
+			.title("Kafka basics")
+			.questions(List.of(new QuizQuestion("What does a partition keep?", List.of("Its order", "Nothing"), List.of(0), null),
+					new QuizQuestion("Which are Kafka’s?", List.of("Topics", "Partitions", "Tables"), List.of(0, 1), null)))
+			.attempts(List.of(new QuizAttempt(70, 12, List.of(List.of(0), List.of(2)), 1, 2, Instant.now(), Instant.now())))
+			.createdAt(Instant.now())
+			.build());
+
+		assertThat(callTool("get_request", "{\"request_id\": 35}")).bodyJson().satisfies(body -> {
+			assertThat(result(body)).extractingPath("$.prep.asks[0].topic_id").isEqualTo(4);
+			assertThat(result(body)).extractingPath("$.prep.asks[1].quiz_id").isEqualTo(12);
+			// The topic asked about whole; the others by their title, to leave out of a plan
+			assertThat(result(body)).extractingPath("$.prep.topics[0].notes").isEqualTo("Each partition goes to one consumer.");
+			assertThat(result(body)).extractingPath("$.prep.topics[0].key_points[0]").isEqualTo("Say it with an example.");
+			assertThat(result(body)).extractingPath("$.prep.topics[1].title").isEqualTo("Exactly-once");
+			assertThat(result(body)).doesNotHavePath("$.prep.topics[1].notes");
+			// Only what it got wrong
+			assertThat(result(body)).extractingPath("$.prep.mistakes").asArray().hasSize(1);
+			assertThat(result(body)).extractingPath("$.prep.mistakes[0].right").asArray().containsExactly("Topics", "Partitions");
+			assertThat(result(body)).extractingPath("$.prep.mistakes[0].chose").asArray().containsExactly("Tables");
+			assertThat(result(body)).extractingPath("$.instructions").asString()
+				.contains("- STUDY", "- QUIZ", "save_study_topics", "save_prep_quiz", "from_quiz_id")
+				.doesNotContain("- DRAFT", "- REVIEW");
+		});
+	}
+
+	@Test
+	void givesAStudyTopicWhole() {
+		given(this.preps.find(1, 9)).willReturn(prep(List.of()));
+		given(this.study.findTopics(1, 9)).willReturn(List.of(topic(4, "Consumer groups", "Each partition goes to one consumer.")));
+
+		assertThat(callTool("get_prep", "{\"prep_id\": 9}")).bodyJson().satisfies(body -> {
+			assertThat(result(body)).extractingPath("$.topics[0].title").isEqualTo("Consumer groups");
+			assertThat(result(body)).doesNotHavePath("$.topics[0].notes");
+		});
+		assertThat(callTool("get_prep", "{\"prep_id\": 9, \"topic_id\": 4}")).bodyJson().satisfies(body -> {
+			assertThat(result(body)).extractingPath("$.topic.notes").isEqualTo("Each partition goes to one consumer.");
+			assertThat(result(body)).extractingPath("$.topic.key_points[0]").isEqualTo("Say it with an example.");
+			assertThat(result(body)).extractingPath("$.topic.resources[0].url").isEqualTo("https://kafka.apache.org/documentation/");
+		});
+	}
+
+	@Test
+	void savesStudyTopicsWithWhereToLearnThem() {
+		given(this.study.saveTopics(eq(1L), eq(9L), any())).willReturn(List.of(topic(4, "Consumer groups", "Notes.")));
+
+		assertThat(callTool("save_study_topics", """
+				{"prep_id": 9, "topics": [{"title": "Consumer groups", "priority": "MUST", "why": "The posting asks for Kafka.",
+				 "notes": "Each partition goes to one consumer.", "key_points": ["One consumer per partition."],
+				 "resources": [{"kind": "COURSE", "title": "Kafka for Beginners", "url": "https://www.udemy.com/course/kafka/",
+				 "provider": "Udemy", "free": false}, {"kind": "DOCS", "title": "Kafka documentation",
+				 "url": "https://kafka.apache.org/documentation/"}]}]}
+				""")).bodyJson().satisfies(body -> {
+			assertThat(result(body)).extractingPath("$.topics[0].topic_id").isEqualTo(4);
+			assertThat(result(body)).extractingPath("$.page").isEqualTo("/prep/9/study");
+		});
+		then(this.study).should().saveTopics(1, 9, List.of(NewStudyTopic.builder()
+			.title("Consumer groups")
+			.priority(TopicPriority.MUST)
+			.why("The posting asks for Kafka.")
+			.notes("Each partition goes to one consumer.")
+			.keyPoints(List.of("One consumer per partition."))
+			.resources(List.of(
+					new StudyResource(ResourceKind.COURSE, "Kafka for Beginners", "https://www.udemy.com/course/kafka/", "Udemy",
+							false, null),
+					new StudyResource(ResourceKind.DOCS, "Kafka documentation", "https://kafka.apache.org/documentation/", null,
+							null, null)))
+			.build()));
+		// Left out, the suggestions it made before stay
+		then(this.study).should(never()).saveSuggestions(anyLong(), anyLong(), any());
+	}
+
+	@Test
+	void savesWhatElseIsWorthLearningWithTheTopics() {
+		given(this.study.saveTopics(eq(1L), eq(9L), any())).willReturn(List.of());
+
+		assertThat(callTool("save_study_topics", """
+				{"prep_id": 9, "topics": [], "suggestions": ["Kafka Streams", "Schema Registry"]}
+				""")).bodyJson().satisfies(body -> assertThat(result(body)).extractingPath("$.page").isEqualTo("/prep/9/study"));
+		then(this.study).should().saveSuggestions(1, 9, List.of("Kafka Streams", "Schema Registry"));
+	}
+
+	@Test
+	void savesAQuizOnTheMistakesOfAnother() {
+		given(this.study.addQuiz(eq(1L), eq(9L), any())).willReturn(Quiz.builder()
+			.id(13)
+			.title("Kafka basics: your mistakes")
+			.questions(List.of(new QuizQuestion("Which are Kafka’s?", List.of("Topics", "Tables"), List.of(0), null)))
+			.createdAt(Instant.now())
+			.build());
+
+		assertThat(callTool("save_prep_quiz", """
+				{"prep_id": 9, "title": "Kafka basics: your mistakes", "topic_id": 4, "from_quiz_id": 12, "questions": [
+				 {"text": "Which are Kafka’s?", "options": ["Topics", "Tables"], "correct": [0], "explanation": "Kafka has topics."}]}
+				""")).bodyJson().satisfies(body -> {
+			assertThat(result(body)).extractingPath("$.quiz_id").isEqualTo(13);
+			assertThat(result(body)).extractingPath("$.page").isEqualTo("/prep/9/quizzes/13");
+		});
+		then(this.study).should().addQuiz(1, 9, NewQuiz.builder()
+			.topicId(4L)
+			.fromQuizId(12L)
+			.title("Kafka basics: your mistakes")
+			.questions(List.of(new QuizQuestion("Which are Kafka’s?", List.of("Topics", "Tables"), List.of(0), "Kafka has topics.")))
+			.build());
+	}
+
+	private static StudyTopic topic(long id, String title, String notes) {
+		return StudyTopic.builder()
+			.id(id)
+			.title(title)
+			.priority(TopicPriority.MUST)
+			.notes(notes)
+			.keyPoints(List.of("Say it with an example."))
+			.resources(List.of(new StudyResource(ResourceKind.DOCS, "Kafka documentation",
+					"https://kafka.apache.org/documentation/", "Apache", true, null)))
+			.status(TopicStatus.TO_LEARN)
+			.updatedAt(Instant.now())
+			.build();
+	}
+
+	@Test
+	void givesAPrepQuestionWholeWithItsVersions() {
+		given(this.preps.find(1, 9)).willReturn(prep(List.of()));
+
+		assertThat(callTool("get_prep", "{\"prep_id\": 9}")).bodyJson().satisfies(body -> {
+			assertThat(result(body)).extractingPath("$.questions[0].text").isEqualTo("Tell me about yourself.");
+			assertThat(result(body)).extractingPath("$.questions[0].versions").isEqualTo(1);
+		});
+		assertThat(callTool("get_prep", "{\"prep_id\": 9, \"question_id\": 5}")).bodyJson().satisfies(body -> {
+			assertThat(result(body)).extractingPath("$.question.looking_for").isEqualTo("Who you are at work.");
+			assertThat(result(body)).extractingPath("$.question.answers[0].author").isEqualTo("MINE");
+		});
+	}
+
+	@Test
+	void savesAPrepAnswerBesideTheProfilesOwn() {
+		given(this.stories.findAll(1, List.of(3L, 99L))).willReturn(List.of(Story.builder().id(3).title("The Kafka migration").build()));
+		given(this.preps.addDraft(1, 5, "Shorter", "Payments engineer, eight years.", List.of(3L)))
+			.willReturn(new PrepAnswer(42, AnswerAuthor.AI, "Shorter", "Payments engineer, eight years.", Instant.now()));
+		given(this.preps.prepOf(1, 5)).willReturn(9L);
+
+		assertThat(callTool("save_prep_answer", """
+				{"question_id": 5, "text": "Payments engineer, eight years.", "label": "Shorter", "story_ids": [3, 99]}
+				""")).bodyJson().satisfies(body -> {
+			assertThat(result(body)).extractingPath("$.answer_id").isEqualTo(42);
+			assertThat(result(body)).extractingPath("$.page").isEqualTo("/prep/9?q=5");
+		});
+	}
+
+	@Test
+	void savesAPrepReview() {
+		given(this.preps.saveFeedback(eq(1L), eq(5L), any())).willReturn(PrepFeedback.builder()
+			.verdict(com.jobwarden.prep.enums.Verdict.GOOD)
+			.createdAt(Instant.now())
+			.build());
+		given(this.preps.prepOf(1, 5)).willReturn(9L);
+
+		assertThat(callTool("save_prep_feedback", """
+				{"question_id": 5, "answer_id": 41, "verdict": "GOOD", "works": ["Concrete."], "fixes": ["Say which payments."],
+				 "reply": "No: about forty seconds."}
+				""")).bodyJson().satisfies(body -> assertThat(result(body)).extractingPath("$.verdict").isEqualTo("GOOD"));
+		then(this.preps).should().saveFeedback(1, 5, NewFeedback.builder()
+			.answerId(41L)
+			.verdict(com.jobwarden.prep.enums.Verdict.GOOD)
+			.works(List.of("Concrete."))
+			.fixes(List.of("Say which payments."))
+			.reply("No: about forty seconds.")
+			.build());
+	}
+
+	/** An HR prep of one question, answered once and reviewed. */
+	private static Prep prep(List<PrepAsk> asks) {
+		return Prep.builder()
+			.id(9)
+			.title("HR round")
+			.kind(PrepKind.HR)
+			.questions(List.of(PrepQuestion.builder()
+				.id(5)
+				.category(QuestionCategory.HR)
+				.text("Tell me about yourself.")
+				.lookingFor("Who you are at work.")
+				.source(QuestionSource.CLASSIC)
+				.status(QuestionStatus.DRAFTED)
+				.answers(List.of(new PrepAnswer(41, AnswerAuthor.MINE, null, "I build payment systems.", Instant.now())))
+				.build()))
+			.asks(asks)
+			.updatedAt(Instant.now())
+			.build();
 	}
 
 	@Test

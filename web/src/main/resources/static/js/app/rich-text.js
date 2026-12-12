@@ -2,8 +2,8 @@
  * A job's description, edited with its bold, italics and lists (applications/fragments :: description): the editor
  * (data-rich-editor) is a box to type in, whose buttons (data-rich-command) and Ctrl/⌘+B or I format the text. As it's
  * typed, it's written to the form's hidden field (data-rich-markdown) as Markdown, which the server keeps and shows
- * (RichText): **bold**, *italics*, a line starting with "- " or "1. " for a point of a list, a blank line between
- * paragraphs. What's pasted or dropped keeps that much of its formatting, and no more (tidy). Cancel puts back what it
+ * (RichText): **bold**, *italics*, `code`, a line starting with "- " or "1. " for a point of a list, a blank line
+ * between paragraphs. What's pasted or dropped keeps that much of its formatting, and no more (tidy). Cancel puts back what it
  * started with.
  */
 
@@ -67,6 +67,10 @@ function partOf(node) {
 		return `\n\n${markdownOf(node).trim()}\n\n`;
 	}
 	let text = markdownOf(node);
+	if (tag === 'CODE' && !text.includes('`') && !text.includes('\n')) {
+		// A method's or a setting's name, as it's written
+		return wrap(text, '`');
+	}
 	if (tag === 'A') {
 		// A web address shows as itself, and becomes a link again; other links keep where they lead after their words
 		const href = node.getAttribute('href') ?? '';
@@ -127,7 +131,7 @@ function replaced(node, tag) {
 
 /**
  * What a paste or a drop brought, the editor's own few tags alone, with no attribute: paragraphs, line breaks, lists,
- * bold and italics. A block becomes a paragraph, a bold or italic span the tag that says so, anything else gives way
+ * bold, italics and code. A block becomes a paragraph, a bold or italic span the tag that says so, anything else gives way
  * to its text, and what's never text (images, scripts, forms) goes. The browser pasted it itself, as HTML it parsed:
  * nothing here reads HTML from the clipboard.
  */
@@ -145,7 +149,7 @@ function tidy(parent) {
 		const bold = isBold(node);
 		const italic = isItalic(node);
 		let kept;
-		if (['BR', 'P', 'UL', 'OL', 'LI'].includes(tag)) {
+		if (['BR', 'P', 'UL', 'OL', 'LI', 'CODE'].includes(tag)) {
 			kept = node;
 		} else if (BLOCKS.has(tag)) {
 			kept = replaced(node, 'p');

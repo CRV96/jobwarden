@@ -30,6 +30,8 @@ public final class ControllerConstants {
 	public static final String OFFERS = "/offers";
 	/** Every job's cover letter and messages in one place, and the base letter they start from. */
 	public static final String LETTERS = "/letters";
+	/** Interview prep: the questions to prepare, answered in versions, and what the AI Assistant drafts and reviews. */
+	public static final String PREP = "/prep";
 
 	public static final String STATISTICS = "/statistics";
 	public static final String SEARCH = "/search";

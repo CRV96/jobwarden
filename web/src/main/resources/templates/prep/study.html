@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<!--/* The Study tab of an interview prep (PrepStudyController). In the bar at the top of prep-main (study-bar): the
+       topics to learn, typed or picked from what's suggested (studySuggestions), added with notes and a quiz from the AI
+       Assistant on each, or a study plan from it on them. Below (study): the topics, the most needed first (topics),
+       each with why it matters, notes to read (Markdown, as @richText shows it), the key points to be able to say, and
+       where to learn more: documentation, courses, books, videos. How far along the profile is with each it says
+       itself; its quizzes (topicQuizzes) and the best score of them (topicScores) show beside it, with what waits for
+       the assistant on it (topicAsks) and the apps to learn it in a conversation (prepLearn). Last, every course
+       suggested, together (courses). */-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <!--/* Only fragments are taken from this file: the title is never shown */-->
+    <title>Interview prep · JobWarden</title>
+</head>
+<body>
+<!--/* The topics to learn: chips, each a topic, typed (a comma or Enter ends one) or picked from the suggestions, the
+       first few of them as buttons in one line under the field that scrolls sideways, so the bar stays two lines high.
+       On a phone: the field, then a line of the box and icons; no suggestion buttons, as the field's list shows them as
+       you type. Typed topics that weren't added show again (typedTopics). Enter in the empty field sends them
+       (data-enter-sends, tags.js). The sparkle button sends the same chips to /plan instead, for a study plan on them. */-->
+<th:block th:fragment="study-bar">
+    <form class="flex flex-wrap items-center gap-2 sm:flex-col sm:flex-nowrap sm:items-stretch" data-enter-sends
+          th:hx-post="@{/prep/{id}/study/topics(id=${prep.id})}" hx-target="#prep-main" hx-swap="outerHTML"
+          th:with="planAsked=${!prep.asks.?[kind.name() == 'STUDY' and topicId == null].isEmpty()},
+                   shown=${studySuggestions.size() > 12} ? ${studySuggestions.subList(0, 12)} : ${studySuggestions}">
+        <div class="flex flex-wrap items-center gap-2 max-sm:contents">
+            <label class="flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap max-sm:sr-only" for="study-topics">
+                <i class="ph ph-books text-accent"></i><span th:text="#{interviewPrep.study.topics}">Topics to learn</span>
+            </label>
+            <div class="min-w-[180px] flex-1">
+                <div th:replace="~{search/search :: tag-field('titles', 'study-topics', ${typedTopics}, ${studySuggestions}, 'ph-hash', #{interviewPrep.study.add.placeholder}, true)}"></div>
+            </div>
+            <button class="btn btn-primary" type="submit">
+                <i class="ph ph-plus"></i><span class="max-sm:sr-only" th:text="#{interviewPrep.addQuestion.add}">Add</span>
+            </button>
+            <label class="flex shrink-0 items-center gap-1.5 text-[13px] text-ink/75">
+                <input type="checkbox" name="ask" value="true" checked>
+                <span class="max-sm:hidden" th:text="#{interviewPrep.study.add.ask}">With notes and a quiz from the AI Assistant</span>
+                <span class="sm:hidden" th:text="#{interviewPrep.study.add.ask.short}">With notes and a quiz</span>
+            </label>
+        </div>
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-2 max-sm:contents">
+            <div class="flex min-w-0 flex-1 basis-[22rem] items-center gap-1.5 overflow-x-auto [mask-image:linear-gradient(to_right,black_92%,transparent)] [scrollbar-width:none] max-sm:hidden"
+                 th:unless="${studySuggestions.isEmpty()}">
+                <span class="shrink-0 text-xs text-ink/55" th:text="#{interviewPrep.study.suggested}">Suggested</span>
+                <button class="chip chip-small shrink-0" type="button" data-add-to="titles" th:each="suggestion : ${shown}"
+                        th:data-value="${suggestion.value}" th:title="${suggestion.detail}"
+                        th:hidden="${#lists.contains(typedTopics, suggestion.value)}">
+                    <i class="ph ph-plus text-[11px]"></i><span class="whitespace-nowrap" th:text="${suggestion.label}">Kafka Streams</span>
+                </button>
+                <span class="w-6 shrink-0" aria-hidden="true"></span>
+            </div>
+            <span class="flex-1" th:classappend="${studySuggestions.isEmpty()} ? '' : 'sm:hidden'"></span>
+            <span class="tag st-interviewing shrink-0" th:if="${planAsked}" th:text="#{interviewPrep.study.planAsked}">Study plan asked</span>
+            <button class="btn btn-ghost shrink-0" type="button" th:unless="${planAsked}"
+                    th:hx-post="@{/prep/{id}/study/plan(id=${prep.id})}" hx-target="#prep-main" hx-swap="outerHTML"
+                    th:title="#{interviewPrep.study.plan.hint}">
+                <i class="ph ph-sparkle text-accent"></i><span class="max-sm:sr-only" th:text="${topics.isEmpty()} ? #{interviewPrep.study.askPlan} : #{interviewPrep.study.askMore}">Plan it with the AI Assistant</span>
+            </button>
+            <a class="btn btn-ghost shrink-0" href="#prep-courses" th:unless="${courses.isEmpty()}">
+                <i class="ph ph-graduation-cap"></i><span class="max-sm:sr-only" th:text="#{interviewPrep.courses}">Courses to take</span>
+                <span class="text-ink/50 tabular-nums" th:text="${courses.size()}">4</span>
+            </a>
+        </div>
+    </form>
+</th:block>
+
+<th:block th:fragment="study">
+    <div class="flex flex-col gap-4">
+        <!--/* Nothing to study yet: what this tab is for */-->
+        <section class="card flex items-start gap-3 p-4" th:if="${topics.isEmpty()}">
+            <i class="ph ph-books text-[22px] text-accent"></i>
+            <div class="flex flex-col gap-1">
+                <h2 class="font-semibold" th:text="#{interviewPrep.study.empty.title}">Nothing to study yet</h2>
+                <p class="text-[13px] text-pretty text-ink/65" th:text="#{interviewPrep.study.empty.body}">Type what you want to learn above, or pick a suggestion: each topic gets notes to read, the key points to say, the best documentation and courses, and a quiz. Or have the AI Assistant plan it all for this interview.</p>
+            </div>
+        </section>
+
+        <!--/* The topics, the most needed first */-->
+        <article class="card flex scroll-mt-4 flex-col gap-3 p-4" th:each="topic : ${topics}" th:id="|topic-${topic.id}|"
+                 th:with="asks=${topicAsks.get(topic.id)}, score=${topicScores.get(topic.id)}, onIt=${topicQuizzes.get(topic.id)},
+                          notesAsked=${!asks.?[kind.name() == 'STUDY'].isEmpty()}, quizAsked=${!asks.?[kind.name() == 'QUIZ'].isEmpty()},
+                          learn=${prepLearn.get(topic.id)}"
+                 th:aria-labelledby="|topic-${topic.id}-title|">
+            <div class="flex flex-wrap items-start gap-3">
+                <div class="flex min-w-[220px] flex-1 flex-col gap-1">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="tag" th:classappend="${topic.priority.name() == 'MUST'} ? 'st-interviewing'"
+                              th:text="#{|interviewPrep.priority.${topic.priority}|}">Must know</span>
+                        <span class="tag" th:if="${score != null}" th:classappend="${score >= passPercent} ? 'st-offer'"
+                              th:text="#{interviewPrep.study.best(${score})}">Best quiz: 80%</span>
+                    </div>
+                    <h3 th:id="|topic-${topic.id}-title|" class="text-[15px] font-semibold text-pretty" th:text="${topic.title}">Consumer groups and rebalancing</h3>
+                    <p class="text-[13px] text-pretty text-ink/65" th:if="${topic.why}" th:text="${topic.why}">The posting asks for event-driven services on Kafka.</p>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <!--/* How far along the profile is with it: each topic's radios in a form of their own */-->
+                    <form class="seg" role="radiogroup" th:aria-label="#{interviewPrep.study.status}"
+                          th:hx-post="@{/prep/{id}/study/topics/{topic}/status(id=${prep.id}, topic=${topic.id})}" hx-trigger="change"
+                          hx-target="#prep-main" hx-swap="outerHTML">
+                        <label class="seg-opt whitespace-nowrap max-sm:px-2" th:each="status : ${topicStatuses}">
+                            <input type="radio" name="status" th:value="${status}" th:checked="${status == topic.status}">
+                            <span th:text="#{|interviewPrep.topicStatus.${status}|}">To learn</span>
+                        </label>
+                    </form>
+                    <button class="btn btn-ghost px-1.5 py-1 text-xs" type="button"
+                            th:hx-post="@{/prep/{id}/study/topics/{topic}/delete(id=${prep.id}, topic=${topic.id})}"
+                            th:hx-confirm="#{interviewPrep.study.deleteConfirm}" hx-target="#prep-main" hx-swap="outerHTML"
+                            th:title="#{action.delete}" th:aria-label="#{action.delete}">
+                        <i class="ph ph-trash"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!--/* Notes to read, folded while it's known */-->
+            <details class="rounded-lg border border-line" th:if="${topic.hasNotes()}" th:open="${topic.status.name() != 'KNOWN'}"
+                     th:with="notes=${@richText.html(topic.notes)}">
+                <summary class="cursor-pointer px-3 py-2 text-[13px] font-medium select-none">
+                    <span th:text="#{interviewPrep.study.notes}">Notes</span>
+                    <span class="font-normal text-ink/50" th:if="${topic.minutesToRead() > 0}"
+                          th:text="|· #{interviewPrep.study.notes.time(${topic.minutesToRead()})}|">· 3 min read</span>
+                </summary>
+                <div class="rich-text max-w-[78ch] px-3 pb-3 text-[13px] leading-6 text-ink/85" th:utext="${notes}">Kafka keeps each partition’s messages in order…</div>
+            </details>
+
+            <div class="grid gap-3 md:grid-cols-2" th:unless="${topic.keyPoints.isEmpty() and topic.resources.isEmpty()}">
+                <!--/* What to be able to say */-->
+                <div class="flex flex-col gap-1.5" th:unless="${topic.keyPoints.isEmpty()}">
+                    <h4 class="text-xs font-medium text-ink/60" th:text="#{interviewPrep.study.keyPoints}">Be able to say</h4>
+                    <ul class="flex flex-col gap-1 text-[13px] text-ink/80">
+                        <li class="flex gap-1.5" th:each="point : ${topic.keyPoints}">
+                            <i class="ph ph-check mt-1 text-success"></i><span class="text-pretty" th:text="${point}">One consumer per partition in a group.</span>
+                        </li>
+                    </ul>
+                </div>
+                <!--/* Where to learn it: documentation, courses, books, videos; free or paid when the assistant knew */-->
+                <div class="flex flex-col gap-1.5" th:unless="${topic.resources.isEmpty()}">
+                    <h4 class="text-xs font-medium text-ink/60" th:text="#{interviewPrep.study.resources}">Learn it from</h4>
+                    <ul class="flex flex-col gap-1.5 text-[13px]">
+                        <li class="flex items-start gap-2" th:each="resource : ${topic.resources}"
+                            th:with="kind=${resource.kind.name()}">
+                            <i class="ph mt-0.5 text-accent" role="img" th:title="#{|interviewPrep.resource.${resource.kind}|}"
+                               th:aria-label="#{|interviewPrep.resource.${resource.kind}|}"
+                               th:classappend="${kind == 'DOCS'} ? 'ph-book-open' : (${kind == 'COURSE'} ? 'ph-graduation-cap' : (${kind == 'BOOK'} ? 'ph-book' : (${kind == 'VIDEO'} ? 'ph-video' : 'ph-article')))"></i>
+                            <div class="min-w-0 flex-1">
+                                <a class="link break-words" th:href="${resource.url}" target="_blank" rel="noopener noreferrer"
+                                   th:text="${resource.title}">Apache Kafka documentation</a>
+                                <span class="text-xs text-ink/55" th:if="${resource.provider}" th:text="|· ${resource.provider}|">· Apache</span>
+                                <span class="tag ml-0.5" th:if="${resource.free != null}" th:classappend="${resource.free} ? 'st-offer'"
+                                      th:text="${resource.free} ? #{interviewPrep.resource.free} : #{interviewPrep.resource.paid}">Free</span>
+                                <div class="text-xs text-pretty text-ink/55" th:if="${resource.note}" th:text="${resource.note}">Read Design, then Consumers.</div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!--/* Its quizzes; asking for notes or a quiz; or a lesson with the profile's assistant */-->
+            <div class="flex flex-wrap items-center gap-1.5 border-t border-line pt-3">
+                <a class="btn btn-secondary px-2 py-1 text-xs" th:each="quiz : ${onIt}"
+                   th:href="@{/prep/{id}/quizzes/{quiz}(id=${prep.id}, quiz=${quiz.id})}">
+                    <i class="ph" th:classappend="${quiz.passed} ? 'ph-seal-check text-success' : 'ph-exam'"></i>
+                    <span th:text="${quiz.title}">Kafka basics</span>
+                    <span class="text-ink/55 tabular-nums" th:if="${quiz.best().isPresent()}" th:text="|${quiz.best().get().percent()}%|">80%</span>
+                </a>
+                <form th:hx-post="@{/prep/{id}/ask(id=${prep.id}, tab='STUDY')}" hx-target="#prep-main" hx-swap="outerHTML" th:unless="${quizAsked}">
+                    <input type="hidden" name="kind" value="QUIZ">
+                    <input type="hidden" name="topicId" th:value="${topic.id}">
+                    <button class="btn btn-secondary px-2 py-1 text-xs" type="submit">
+                        <i class="ph ph-exam"></i><span th:text="${onIt.isEmpty()} ? #{interviewPrep.study.quizMe} : #{interviewPrep.study.quizMe.another}">Quiz me on this</span>
+                    </button>
+                </form>
+                <form th:hx-post="@{/prep/{id}/ask(id=${prep.id}, tab='STUDY')}" hx-target="#prep-main" hx-swap="outerHTML" th:unless="${notesAsked}">
+                    <input type="hidden" name="kind" value="STUDY">
+                    <input type="hidden" name="topicId" th:value="${topic.id}">
+                    <button class="btn btn-ghost px-2 py-1 text-xs" type="submit">
+                        <i class="ph ph-note-pencil"></i><span th:text="${topic.hasNotes()} ? #{interviewPrep.study.rewrite} : #{interviewPrep.study.write}">Write notes on it</span>
+                    </button>
+                </form>
+                <span class="tag st-interviewing" th:each="ask : ${asks}" th:text="#{|interviewPrep.study.asked.${ask.kind}|}">Quiz asked</span>
+                <span class="flex-1"></span>
+                <th:block th:if="${learn}">
+                    <a class="btn btn-ghost px-2 py-1 text-xs" th:each="app : ${learn.apps}" th:href="${app.href}"
+                       th:title="${app.ready} ? #{interviewPrep.study.learn.hint} : #{|${app.otherProfile ? 'ai.open.other' : 'ai.open.unconnected'}.title|(${app.assistant.product()})}">
+                        <i class="ph" th:classappend="${app.ready} ? 'ph-chalkboard-teacher' : 'ph-plugs'"></i>
+                        <span th:text="#{interviewPrep.study.learn(${app.app})}">Learn it with Claude</span>
+                    </a>
+                </th:block>
+            </div>
+        </article>
+
+        <!--/* Every course suggested, together: what to sign up for */-->
+        <section id="prep-courses" class="flex flex-col gap-2" aria-labelledby="prep-courses-title" th:unless="${courses.isEmpty()}">
+            <h2 id="prep-courses-title" class="flex items-center gap-1.5 font-semibold">
+                <i class="ph ph-graduation-cap text-accent"></i><span th:text="#{interviewPrep.courses}">Courses to take</span>
+                <span class="text-xs font-normal text-ink/55 tabular-nums" th:text="${courses.size()}">4</span>
+            </h2>
+            <ul class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                <li class="card flex flex-col gap-1 p-3 text-[13px]" th:each="course : ${courses}" th:with="resource=${course.resource}">
+                    <a class="link font-medium text-pretty" th:href="${resource.url}" target="_blank" rel="noopener noreferrer" th:text="${resource.title}">Apache Kafka Series: Learn Apache Kafka for Beginners</a>
+                    <div class="flex flex-wrap items-center gap-1.5 text-xs text-ink/55">
+                        <span th:if="${resource.provider}" th:text="${resource.provider}">Udemy</span>
+                        <span class="tag" th:if="${resource.free != null}" th:classappend="${resource.free} ? 'st-offer'"
+                              th:text="${resource.free} ? #{interviewPrep.resource.free} : #{interviewPrep.resource.paid}">Paid</span>
+                        <span class="min-w-0 truncate" th:text="#{interviewPrep.courses.for(${course.topic})}">For: Kafka basics</span>
+                    </div>
+                    <div class="text-xs text-pretty text-ink/55" th:if="${resource.note}" th:text="${resource.note}">Start with the first four sections.</div>
+                </li>
+            </ul>
+        </section>
+    </div>
+</th:block>
+
+</body>
+</html>
